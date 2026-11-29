@@ -2,7 +2,7 @@ import { useState, useMemo, useRef } from "react";
 import type { TimesheetData, AssignedProject } from "../../types";
 import type { CellSaveStatus } from "../../hooks/useTimesheetAutosave";
 import { getDayLabel, isCurrentWeek as checkIsCurrentWeek, getCompanyToday } from "../../utils/dateUtils";
-import { exportSiteDiary } from "../../../api/timesheets";
+import { exportSiteDiary, ApiClientError } from "../../../api";
 import { Modal, Button, Input, RadioGroup, Radio } from "@systrol/ui";
 import { ProjectDropdownCell } from "./ProjectDropdownCell";
 import { TimesheetDescCell } from "./TimesheetDescCell";
@@ -119,7 +119,17 @@ export function TimesheetGrid({
       }
       setIsExportModalOpen(false);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to export site diary";
+      let message = "Failed to export site diary";
+      if (err instanceof ApiClientError && err.fields && Object.keys(err.fields).length > 0) {
+        const fieldMessages = Object.values(err.fields).flat().filter(Boolean);
+        if (fieldMessages.length > 0) {
+          message = fieldMessages.join(" ");
+        } else if (err.message) {
+          message = err.message;
+        }
+      } else if (err instanceof Error && err.message) {
+        message = err.message;
+      }
       setExportError(message);
     } finally {
       setIsExporting(false);

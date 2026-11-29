@@ -1,6 +1,7 @@
 import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import type { TimesheetData } from "../../types";
+import { ApiClientError } from "../../../api";
 import { TimesheetGrid } from "./TimesheetGrid";
 
 describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
@@ -504,5 +505,31 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
     expect(new Date(endDateInput.value).getTime()).toBeGreaterThanOrEqual(new Date(startDateInput.value).getTime());
     expect(screen.queryByTestId("range-date-error")).not.toBeInTheDocument();
     expect(screen.getByTestId("confirm-download-diary-btn")).not.toBeDisabled();
+  });
+
+  it("displays specific field-level validation errors from ApiClientError on export failure", async () => {
+    const errorEnvelope = {
+      code: "validation_error",
+      message: "Validation failed.",
+      fields: {
+        project_id: ["You are not assigned to this project."],
+      },
+    };
+    const apiError = new ApiClientError(400, errorEnvelope);
+    const handleExport = vi.fn().mockRejectedValue(apiError);
+
+    render(
+      <TimesheetGrid
+        timesheet={mockTimesheet}
+        onExportSiteDiary={handleExport}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("open-export-diary-modal-btn"));
+    fireEvent.click(screen.getByTestId("confirm-download-diary-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByText("You are not assigned to this project.")).toBeInTheDocument();
+    });
   });
 });
