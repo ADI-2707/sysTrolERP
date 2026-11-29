@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button, FormField, PasswordInput } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { apiClient, ApiClientError } from "../../api";
