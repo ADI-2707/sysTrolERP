@@ -83,10 +83,12 @@ describe("TimesheetPolicyEditor", () => {
     await waitFor(() => {
       expect(screen.getByTestId("submit-policy-btn")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("submit-policy-btn")).toBeDisabled();
 
     const hoursInput = screen.getByTestId("input-regular-hours");
     expect(hoursInput).not.toBeDisabled();
     fireEvent.change(hoursInput, { target: { value: "7.50" } });
+    expect(screen.getByTestId("submit-policy-btn")).toBeEnabled();
 
     fireEvent.click(screen.getByTestId("submit-policy-btn"));
 
@@ -123,6 +125,9 @@ describe("TimesheetPolicyEditor", () => {
     await waitFor(() => {
       expect(screen.getByTestId("submit-policy-btn")).toBeInTheDocument();
     });
+
+    const hoursInput = screen.getByTestId("input-regular-hours");
+    fireEvent.change(hoursInput, { target: { value: "6.50" } });
 
     fireEvent.click(screen.getByTestId("submit-policy-btn"));
 

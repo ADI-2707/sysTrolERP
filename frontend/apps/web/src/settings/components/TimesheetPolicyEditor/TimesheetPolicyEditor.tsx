@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useMemo, type FormEvent } from "react";
 import { Button, FormField, Input, Spinner, useToast } from "@systrol/ui";
 import { useAuth } from "../../../auth";
 import { fetchTimesheetPolicy, updateTimesheetPolicy } from "../../../api/timesheetPolicy";
@@ -9,7 +9,7 @@ export function TimesheetPolicyEditor() {
   const { isSuperAdmin } = useAuth();
   const { addToast } = useToast();
 
-  const [, setPolicy] = useState<TimesheetPolicyData | null>(null);
+  const [policy, setPolicy] = useState<TimesheetPolicyData | null>(null);
   const [startTime, setStartTime] = useState("09:00:00");
   const [endTime, setEndTime] = useState("18:00:00");
   const [regularHours, setRegularHours] = useState("8.00");
@@ -20,6 +20,18 @@ export function TimesheetPolicyEditor() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isDirty = useMemo(() => {
+    if (!policy) return false;
+    return (
+      startTime !== (policy.standard_start_time || "09:00:00") ||
+      endTime !== (policy.standard_end_time || "18:00:00") ||
+      regularHours !== (policy.daily_regular_hours || "8.00") ||
+      breakHours !== (policy.break_duration_hours || "1.00") ||
+      hourStep !== (policy.hour_step || "0.25") ||
+      overtimeThreshold !== (policy.overtime_threshold_daily || "8.00")
+    );
+  }, [policy, startTime, endTime, regularHours, breakHours, hourStep, overtimeThreshold]);
 
   useEffect(() => {
     if (!isSuperAdmin) {
@@ -210,7 +222,7 @@ export function TimesheetPolicyEditor() {
             type="submit"
             variant="primary"
             loading={isSubmitting}
-            disabled={isSubmitting}
+            disabled={!isDirty || isSubmitting}
             data-testid="submit-policy-btn"
           >
             Save Policy Changes
