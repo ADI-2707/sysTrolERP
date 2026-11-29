@@ -15,7 +15,7 @@
         try {
           var stored = localStorage.getItem("systrol_theme");
           var mql = window.matchMedia("(prefers-color-scheme: dark)");
-          var theme = stored === "dark" || (stored !== "light" && mql.matches) ? "dark" : "light";
+          var theme = stored === "dark" ? "dark" : (stored === "system" && mql.matches ? "dark" : "light");
           document.documentElement.setAttribute("data-theme", theme);
         } catch (e) {}
       })();
