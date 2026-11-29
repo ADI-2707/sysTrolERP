@@ -476,6 +476,33 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
 
     const downloadBtn = screen.getByTestId("confirm-download-diary-btn");
     expect(downloadBtn).toBeDisabled();
-    expect(downloadBtn).toHaveAttribute("title", "Please select a valid custom date range");
+    expect(downloadBtn).toHaveAttribute("title", "End date must be on or after start date");
+    expect(screen.getByTestId("range-date-error")).toHaveTextContent("End date must be on or after start date");
+  });
+
+  it("ensures current week preset never sets end date earlier than week start date", () => {
+    const mondayTimesheet: TimesheetData = {
+      ...mockTimesheet,
+      week_start_date: "2026-11-30",
+      week_end_date: "2026-12-06",
+    };
+
+    render(
+      <TimesheetGrid
+        timesheet={mondayTimesheet}
+        onExportSiteDiary={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("open-export-diary-modal-btn"));
+
+    const startDateInput = screen.getByTestId("range-start-date") as HTMLInputElement;
+    const endDateInput = screen.getByTestId("range-end-date") as HTMLInputElement;
+
+    expect(startDateInput.value).toBe("2026-11-30");
+    expect(endDateInput.value).toBe("2026-11-30");
+    expect(new Date(endDateInput.value).getTime()).toBeGreaterThanOrEqual(new Date(startDateInput.value).getTime());
+    expect(screen.queryByTestId("range-date-error")).not.toBeInTheDocument();
+    expect(screen.getByTestId("confirm-download-diary-btn")).not.toBeDisabled();
   });
 });
