@@ -1,4 +1,4 @@
-export type EmployeeRole = "ADMIN" | "EMPLOYEE";
+export type EmployeeRole = "ADMIN" | "EMPLOYEE" | "SUPER";
 export type EmployeeStatusFilter = "all" | "active" | "revoked";
 
 export interface EmployeeListItem {
