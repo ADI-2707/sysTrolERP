@@ -1,5 +1,6 @@
 {
   "name": "systrol-erp",
+  "version": "0.1.0",
   "private": true,
   "engines": {
     "node": ">=22.0.0"
@@ -8,7 +9,7 @@
     "frontend/apps/*"
   ],
   "scripts": {
-    "prepare": "husky",
+    "prepare": "node -e \"if (!process.env.CI && !process.env.VERCEL) try { require('child_process').execSync('npx --no-install husky', { stdio: 'inherit' }) } catch {}\"",
     "dev": "npm run dev:frontend",
     "dev:backend": "python backend/manage.py runserver 0.0.0.0:8000",
     "dev:frontend": "npm run dev --workspace=@systrol/web",

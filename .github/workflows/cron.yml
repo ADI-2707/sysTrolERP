@@ -1,0 +1,28 @@
+name: Scheduled ERP Maintenance
+
+on:
+  schedule:
+    - cron: '59 23 * * 0'
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install backend
+        run: pip install -e "backend"
+      - name: Run maintenance commands
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          COMPANY_TIMEZONE: Asia/Kolkata
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          SECRET_KEY: temporary-maintenance-runner-key
+        run: |
+          python backend/manage.py close_weeks
+          python backend/manage.py prune_logs
+          python backend/manage.py prune_notifications
