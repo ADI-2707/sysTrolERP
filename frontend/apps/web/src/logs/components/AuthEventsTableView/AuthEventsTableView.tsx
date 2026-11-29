@@ -211,7 +211,7 @@ export function AuthEventsTableView({
             <Button
               variant="secondary"
               size="sm"
-              disabled={!prevCursor}
+              disabled={!prevCursor || isLoading}
               onClick={handlePrevPage}
               data-testid="auth-events-prev-btn"
             >
@@ -220,7 +220,7 @@ export function AuthEventsTableView({
             <Button
               variant="secondary"
               size="sm"
-              disabled={!nextCursor}
+              disabled={!nextCursor || isLoading}
               onClick={handleNextPage}
               data-testid="auth-events-next-btn"
             >

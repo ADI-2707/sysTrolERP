@@ -195,7 +195,7 @@ export function AuditTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!prevCursor}
+                  disabled={!prevCursor || isLoading}
                   onClick={handlePrevPage}
                   data-testid="audit-prev-btn"
                 >
@@ -204,7 +204,7 @@ export function AuditTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!nextCursor}
+                  disabled={!nextCursor || isLoading}
                   onClick={handleNextPage}
                   data-testid="audit-next-btn"
                 >

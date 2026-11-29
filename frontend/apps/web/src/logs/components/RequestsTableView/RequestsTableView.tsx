@@ -233,7 +233,7 @@ export function RequestsTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!prevCursor}
+                  disabled={!prevCursor || isLoading}
                   onClick={handlePrevPage}
                   data-testid="requests-prev-btn"
                 >
@@ -242,7 +242,7 @@ export function RequestsTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!nextCursor}
+                  disabled={!nextCursor || isLoading}
                   onClick={handleNextPage}
                   data-testid="requests-next-btn"
                 >

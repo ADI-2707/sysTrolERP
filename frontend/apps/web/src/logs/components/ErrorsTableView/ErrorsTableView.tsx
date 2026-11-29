@@ -182,7 +182,7 @@ export function ErrorsTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!prevCursor}
+                  disabled={!prevCursor || isLoading}
                   onClick={handlePrevPage}
                   data-testid="errors-prev-btn"
                 >
@@ -191,7 +191,7 @@ export function ErrorsTableView({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!nextCursor}
+                  disabled={!nextCursor || isLoading}
                   onClick={handleNextPage}
                   data-testid="errors-next-btn"
                 >
