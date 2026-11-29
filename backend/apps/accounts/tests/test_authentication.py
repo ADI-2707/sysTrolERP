@@ -7,7 +7,6 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from apps.accounts.authentication import UnifiedSessionAuthentication
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 
 
 def add_session_to_request(request):
@@ -37,20 +36,23 @@ def test_authenticate_user_session():
 
 
 @pytest.mark.django_db
-def test_authenticate_super_admin_session(settings):
-    settings.SUPER_ADMIN_USERNAME = "superadmin"
+def test_authenticate_super_admin_session():
+    admin = User.objects.create_superuser(
+        email="superadmin@example.com",
+        employee_code="9999",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
     factory = RequestFactory()
     request = factory.get("/api/auth/me/")
     add_session_to_request(request)
-    request.session["is_super_admin"] = True
-    request.session["super_admin_username"] = "superadmin"
-    request.session.save()
+    login(request, admin)
 
     auth = UnifiedSessionAuthentication()
     principal, _ = auth.authenticate(request)
-    assert isinstance(principal, SuperAdminPrincipal)
+    assert principal == admin
     assert principal.role == "SUPER"
-    assert principal.username == "superadmin"
+    assert principal.employee_code == "9999"
 
 
 @pytest.mark.django_db

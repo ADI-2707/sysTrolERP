@@ -3,7 +3,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.models import AuditLog
 
 
@@ -73,8 +72,14 @@ def test_super_admin_can_reset_admin_password():
         password="ValidPassword123!",
         role=UserRole.ADMIN,
     )
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     client = APIClient()
-    client.force_authenticate(user=SuperAdminPrincipal("superadmin"))
+    client.force_authenticate(user=super_admin)
 
     resp = client.post(reverse("employee_reset_password", kwargs={"pk": admin.id}), format="json")
     assert resp.status_code == 200

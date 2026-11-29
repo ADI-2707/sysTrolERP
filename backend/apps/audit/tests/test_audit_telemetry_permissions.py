@@ -2,7 +2,6 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 from apps.telemetry.models import ErrorLog, RequestLog
 
@@ -32,10 +31,17 @@ def test_audit_and_telemetry_permission_boundaries():
         password="ValidPassword123!",
     )
 
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+
     audit_services.record(action="TEST_ACTION_STD", actor=admin, summary="Standard action")
     audit_services.record(
         action="TEST_ACTION_SUPER",
-        actor=SuperAdminPrincipal(),
+        actor=super_admin,
         summary="Super action",
         super_only=True,
     )
@@ -89,10 +95,7 @@ def test_audit_and_telemetry_permission_boundaries():
     assert "TEST_ACTION_SUPER" not in admin_actions
 
     super_client = APIClient()
-    session = super_client.session
-    session["is_super_admin"] = True
-    session["super_admin_username"] = "superadmin"
-    session.save()
+    super_client.force_login(super_admin)
 
     for ep in endpoints:
         res = super_client.get(ep)

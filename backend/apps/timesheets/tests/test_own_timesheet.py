@@ -66,11 +66,14 @@ def test_own_timesheet_endpoint():
         assert history_data["results"][0]["week_start_date"] == "2026-11-23"
         assert "week" in res_invalid.json()["fields"]
 
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="superadmin@systrol.local",
+            full_name="Super Administrator",
+            password="ValidPassword123!",
+        )
         super_client = APIClient()
-        session = super_client.session
-        session["is_super_admin"] = True
-        session["super_admin_username"] = "superadmin"
-        session.save()
+        super_client.force_login(super_admin)
 
         res_super = super_client.get("/api/timesheets/me/")
         assert res_super.status_code == 403

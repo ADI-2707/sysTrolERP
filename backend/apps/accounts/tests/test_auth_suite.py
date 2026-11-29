@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -8,21 +7,22 @@ from apps.accounts.services import revoke_user
 
 
 @pytest.mark.django_db
-def test_full_auth_lifecycle(settings):
-    hasher = Argon2PasswordHasher()
-    hashed = hasher.encode("SuperSecret123!", hasher.salt())
-    settings.SUPER_ADMIN_USERNAME = "superadmin"
-    settings.SUPER_ADMIN_PASSWORD_HASH = hashed
+def test_full_auth_lifecycle():
+    User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@company.com",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
 
     super_client = APIClient()
     super_login = super_client.post(
         reverse("auth_login"),
-        {"identifier": "superadmin", "password": "SuperSecret123!"},
+        {"identifier": "9999", "password": "SuperSecret123!"},
         format="json",
     )
     assert super_login.status_code == 200
     assert super_login.data["role"] == "SUPER"
-    assert User.objects.filter(email="superadmin").exists() is False
 
     super_pwd_change = super_client.post(
         reverse("auth_password_change"),
@@ -33,7 +33,7 @@ def test_full_auth_lifecycle(settings):
         },
         format="json",
     )
-    assert super_pwd_change.status_code == 403
+    assert super_pwd_change.status_code == 200
 
     user = User.objects.create_user(
         email="emp.lifecycle@company.com",

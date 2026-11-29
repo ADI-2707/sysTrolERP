@@ -4,7 +4,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services
 from apps.audit.models import ActorKind
 
@@ -55,7 +54,12 @@ def test_record_audit_with_user():
 
 @pytest.mark.django_db
 def test_record_audit_with_super_admin():
-    principal = SuperAdminPrincipal("superadmin")
+    principal = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     log = services.record(
         action="SYSTEM_RECONFIGURE",
         actor=principal,
@@ -64,5 +68,6 @@ def test_record_audit_with_super_admin():
         summary="Updated standard hours",
     )
     assert log.actor_kind == ActorKind.SUPER
-    assert log.actor_label == "SUPER:superadmin"
+    assert log.actor_label == "SUPER:9999"
+    assert log.actor_user == principal
     assert log.super_only is True

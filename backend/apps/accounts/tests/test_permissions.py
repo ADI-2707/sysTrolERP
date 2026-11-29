@@ -4,7 +4,6 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
-from apps.accounts.principals import SuperAdminPrincipal
 
 
 class DummyRequest:
@@ -13,7 +12,13 @@ class DummyRequest:
 
 
 def test_permissions_matrix():
-    super_principal = SuperAdminPrincipal()
+    super_principal = User(
+        email="super@example.com",
+        role=UserRole.SUPER,
+        is_active=True,
+        is_staff=True,
+        is_superuser=True,
+    )
     admin_user = User(email="admin@example.com", role=UserRole.ADMIN, is_active=True)
     employee_user = User(email="emp@example.com", role=UserRole.EMPLOYEE, is_active=True)
 

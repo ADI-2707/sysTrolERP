@@ -142,9 +142,12 @@ def test_mark_read_and_mark_all_read():
 
 @pytest.mark.django_db
 def test_super_admin_notification_endpoints():
-    from apps.accounts.authentication import SuperAdminPrincipal
-
-    super_admin = SuperAdminPrincipal(username="9999")
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     client = APIClient()
     client.force_authenticate(user=super_admin)
 

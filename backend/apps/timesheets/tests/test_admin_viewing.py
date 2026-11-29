@@ -107,11 +107,14 @@ def test_admin_timesheet_viewing():
         assert emp_pending["can_approve"] is True
         assert admin_pending["can_approve"] is False
 
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="superadmin@systrol.local",
+            full_name="Super Administrator",
+            password="ValidPassword123!",
+        )
         super_client = APIClient()
-        session = super_client.session
-        session["is_super_admin"] = True
-        session["super_admin_username"] = "superadmin"
-        session.save()
+        super_client.force_login(super_admin)
 
         res_super_pending = super_client.get("/api/timesheets/pending/")
         assert res_super_pending.status_code == 200

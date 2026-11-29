@@ -143,11 +143,14 @@ def test_full_timesheet_lifecycle():
         assert res_approve.status_code == 200
         assert res_approve.json()["status"] == "APPROVED"
 
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="superadmin@systrol.local",
+            full_name="Super Administrator",
+            password="ValidPassword123!",
+        )
         super_client = APIClient()
-        session = super_client.session
-        session["is_super_admin"] = True
-        session["super_admin_username"] = "superadmin"
-        session.save()
+        super_client.force_login(super_admin)
 
         res_override = super_client.put(
             f"/api/timesheets/{ts_id}/override/",

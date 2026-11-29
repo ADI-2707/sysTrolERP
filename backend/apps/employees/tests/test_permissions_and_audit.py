@@ -3,13 +3,17 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.models import AuditLog
 
 
 @pytest.mark.django_db
 def test_employee_mutations_and_permissions_audit_edges():
-    super_admin = SuperAdminPrincipal("superadmin")
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     admin1 = User.objects.create_user(
         email="edge.admin1@example.com",
         employee_code="SYS-0261",

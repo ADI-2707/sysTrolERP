@@ -1,23 +1,28 @@
 import io
 
+import pytest
 from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.core.management import call_command
 
-from apps.accounts.principals import SuperAdminPrincipal
+from apps.accounts.models import User, UserRole
 
 
-def test_super_admin_principal_attributes():
-    principal = SuperAdminPrincipal("admin_root")
-    assert principal.is_authenticated is True
-    assert principal.is_anonymous is False
-    assert principal.is_active is True
-    assert principal.is_staff is True
-    assert principal.is_superuser is True
-    assert principal.role == "SUPER"
-    assert principal.username == "admin_root"
-    assert principal.must_change_password is False
-    assert principal.has_perm("any_perm") is True
-    assert str(principal) == "SUPER:admin_root"
+@pytest.mark.django_db
+def test_super_admin_user_attributes():
+    user = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+    assert user.is_authenticated is True
+    assert user.is_anonymous is False
+    assert user.is_active is True
+    assert user.is_staff is True
+    assert user.is_superuser is True
+    assert user.role == UserRole.SUPER
+    assert user.employee_code == "9999"
+    assert user.has_perm("any_perm") is True
 
 
 def test_generate_super_admin_hash_command():

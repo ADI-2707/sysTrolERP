@@ -2,7 +2,6 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 
 
@@ -22,7 +21,12 @@ def test_audit_log_list_endpoint():
         role=UserRole.EMPLOYEE,
         password="ValidPassword123!",
     )
-    super_admin = SuperAdminPrincipal()
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
 
     audit_services.record(
         action="EMP_UPDATE",
@@ -55,10 +59,7 @@ def test_audit_log_list_endpoint():
     assert admin_results[0]["super_only"] is False
 
     super_client = APIClient()
-    session = super_client.session
-    session["is_super_admin"] = True
-    session["super_admin_username"] = "superadmin"
-    session.save()
+    super_client.force_login(super_admin)
 
     res_super = super_client.get("/api/audit/logs/")
     assert res_super.status_code == 200

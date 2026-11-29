@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.contrib.sessions.models import Session
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -87,16 +86,18 @@ def test_password_change_wrong_current_password():
 
 
 @pytest.mark.django_db
-def test_password_change_blocked_for_super_admin(settings):
-    hasher = Argon2PasswordHasher()
-    hashed = hasher.encode("SuperSecret123!", hasher.salt())
-    settings.SUPER_ADMIN_USERNAME = "superadmin"
-    settings.SUPER_ADMIN_PASSWORD_HASH = hashed
+def test_password_change_allowed_for_super_admin():
+    admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
 
     client = APIClient()
     client.post(
         reverse("auth_login"),
-        {"identifier": "superadmin", "password": "SuperSecret123!"},
+        {"identifier": "9999", "password": "SuperSecret123!"},
         format="json",
     )
 
@@ -109,5 +110,7 @@ def test_password_change_blocked_for_super_admin(settings):
         },
         format="json",
     )
-    assert resp.status_code == 403
-    assert "cannot be changed via UI" in resp.data["message"]
+    assert resp.status_code == 200
+    assert resp.data["message"] == "Password changed successfully."
+    admin.refresh_from_db()
+    assert admin.check_password("NewSuperSecret123!") is True

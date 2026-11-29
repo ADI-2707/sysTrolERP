@@ -3,7 +3,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.models import AuditLog
 
 
@@ -105,8 +104,13 @@ def test_admin_cannot_revoke_admin_only_super_can():
     assert fail_resp.status_code == 403
     assert "Only the super administrator can revoke an admin" in fail_resp.data["message"]
 
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     super_client = APIClient()
-    super_admin = SuperAdminPrincipal("superadmin")
     super_client.force_authenticate(user=super_admin)
 
     success_resp = super_client.post(

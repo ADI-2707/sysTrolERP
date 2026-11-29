@@ -3,7 +3,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.accounts.services import is_login_locked, record_login_attempt
 from apps.audit.models import AuditLog
 
@@ -28,8 +27,13 @@ def test_super_admin_recovery_endpoints():
     )
     assert forbidden_resp.status_code == 403
 
+    super_principal = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     super_client = APIClient()
-    super_principal = SuperAdminPrincipal("superadmin")
     super_client.force_authenticate(user=super_principal)
 
     reset_resp = super_client.post(

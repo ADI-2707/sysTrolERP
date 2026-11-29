@@ -2,7 +2,6 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.models import AuditLog
 from apps.projects.models import StepStatus
 from apps.projects.services import create_project
@@ -135,12 +134,14 @@ def test_step_rules_and_boundaries():
 
 @pytest.mark.django_db
 def test_super_admin_step_and_substep_operations():
-    super_admin = SuperAdminPrincipal()
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     client = APIClient()
-    session = client.session
-    session["is_super_admin"] = True
-    session["super_admin_username"] = "superadmin"
-    session.save()
+    client.force_login(super_admin)
 
     project = create_project(
         name="Super Admin Power Grid",

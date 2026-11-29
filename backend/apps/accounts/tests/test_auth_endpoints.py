@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -46,11 +45,13 @@ def test_login_and_me_database_user():
 
 
 @pytest.mark.django_db
-def test_login_and_me_super_admin(settings):
-    hasher = Argon2PasswordHasher()
-    hashed = hasher.encode("SuperSecret123!", hasher.salt())
-    settings.SUPER_ADMIN_USERNAME = "9999"
-    settings.SUPER_ADMIN_PASSWORD_HASH = hashed
+def test_login_and_me_super_admin():
+    User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
 
     client = APIClient()
     login_resp = client.post(

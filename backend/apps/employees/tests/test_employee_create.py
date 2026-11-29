@@ -3,7 +3,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 
 
 @pytest.mark.django_db
@@ -62,7 +61,12 @@ def test_admin_cannot_create_admin():
 
 @pytest.mark.django_db
 def test_super_admin_can_create_admin():
-    super_admin = SuperAdminPrincipal("superadmin")
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
     client = APIClient()
     client.force_authenticate(user=super_admin)
 

@@ -57,11 +57,14 @@ def test_super_admin_timesheet_override():
         )
         assert res_admin.status_code == 403
 
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="superadmin@systrol.local",
+            full_name="Super Administrator",
+            password="ValidPassword123!",
+        )
         super_client = APIClient()
-        session = super_client.session
-        session["is_super_admin"] = True
-        session["super_admin_username"] = "superadmin"
-        session.save()
+        super_client.force_login(super_admin)
 
         res_no_reason = super_client.put(
             f"/api/timesheets/{ts.id}/override/",

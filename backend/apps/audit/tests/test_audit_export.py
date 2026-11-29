@@ -4,7 +4,6 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 
 
@@ -24,7 +23,12 @@ def test_streaming_csv_export():
         role=UserRole.EMPLOYEE,
         password="ValidPassword123!",
     )
-    super_admin = SuperAdminPrincipal()
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
 
     audit_services.record(
         action="EXPORT_TEST_ACTION",
@@ -58,10 +62,7 @@ def test_streaming_csv_export():
     assert "SUPER_SECRET_ACTION" not in content
 
     super_client = APIClient()
-    session = super_client.session
-    session["is_super_admin"] = True
-    session["super_admin_username"] = "superadmin"
-    session.save()
+    super_client.force_login(super_admin)
 
     res_super = super_client.get("/api/audit/logs/export/")
     assert res_super.status_code == 200

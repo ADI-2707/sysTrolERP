@@ -2,7 +2,6 @@ import pytest
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 from apps.audit.selectors import query_audit_logs
 
@@ -23,7 +22,12 @@ def test_audit_query_and_filtering():
         role=UserRole.EMPLOYEE,
         password="ValidPassword123!",
     )
-    super_admin = SuperAdminPrincipal()
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
 
     audit_services.record(
         action="LOGIN_SUCCESS",

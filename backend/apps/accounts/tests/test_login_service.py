@@ -1,45 +1,52 @@
 import pytest
-from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
-from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
+from apps.accounts.models import User, UserRole
 from apps.accounts.services import authenticate_principal
 
 
 @pytest.mark.django_db
-def test_authenticate_super_admin(settings):
-    hasher = Argon2PasswordHasher()
-    hashed = hasher.encode("SuperSecret123!", hasher.salt())
-    settings.SUPER_ADMIN_USERNAME = "superadmin"
-    settings.SUPER_ADMIN_PASSWORD_HASH = hashed
+def test_authenticate_super_admin():
+    admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
 
-    principal = authenticate_principal("superadmin", "SuperSecret123!")
-    assert isinstance(principal, SuperAdminPrincipal)
-    assert principal.username == "superadmin"
-
-
-@pytest.mark.django_db
-def test_authenticate_super_admin_both_casings():
-    p1 = authenticate_principal("9999", "Systrol@9999")
-    assert isinstance(p1, SuperAdminPrincipal)
-    assert p1.employee_code == "9999"
-
-    p2 = authenticate_principal("9999", "SysTrol@9999")
-    assert isinstance(p2, SuperAdminPrincipal)
-    assert p2.employee_code == "9999"
+    principal = authenticate_principal("9999", "SuperSecret123!")
+    assert principal == admin
+    assert principal.role == UserRole.SUPER
 
 
 @pytest.mark.django_db
-def test_authenticate_super_admin_invalid_password(settings):
-    hasher = Argon2PasswordHasher()
-    hashed = hasher.encode("SuperSecret123!", hasher.salt())
-    settings.SUPER_ADMIN_USERNAME = "superadmin"
-    settings.SUPER_ADMIN_PASSWORD_HASH = hashed
+def test_authenticate_super_admin_both_identifiers():
+    admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
+
+    p1 = authenticate_principal("9999", "SuperSecret123!")
+    assert p1 == admin
+
+    p2 = authenticate_principal("superadmin@systrol.local", "SuperSecret123!")
+    assert p2 == admin
+
+
+@pytest.mark.django_db
+def test_authenticate_super_admin_invalid_password():
+    User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@systrol.local",
+        full_name="Super Administrator",
+        password="SuperSecret123!",
+    )
 
     with pytest.raises(AuthenticationFailed, match="Invalid credentials."):
-        authenticate_principal("superadmin", "WrongPassword123!")
+        authenticate_principal("9999", "WrongPassword123!")
 
 
 @pytest.mark.django_db

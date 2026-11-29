@@ -107,15 +107,18 @@ def test_authorization_workflow():
             action="TIMESHEET_APPROVE", entity_id=str(ts_emp.id)
         ).exists()
 
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="superadmin@systrol.local",
+            full_name="Super Administrator",
+            password="ValidPassword123!",
+        )
         super_client = APIClient()
-        session = super_client.session
-        session["is_super_admin"] = True
-        session["super_admin_username"] = "superadmin"
-        session.save()
+        super_client.force_login(super_admin)
 
         res_super_approve = super_client.post(f"/api/timesheets/{ts_admin.id}/approve/", {})
         assert res_super_approve.status_code == 200
         assert res_super_approve.json()["status"] == "APPROVED"
         ts_admin.refresh_from_db()
         assert ts_admin.status == TimesheetWeekStatus.APPROVED
-        assert ts_admin.approved_by_label == "SUPER:superadmin"
+        assert ts_admin.approved_by_label == "SUPER:9999"
