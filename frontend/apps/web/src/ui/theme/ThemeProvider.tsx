@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function getInitialTheme(): ThemePreference {
   if (typeof window === "undefined") {
-    return "system";
+    return "light";
   }
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -24,7 +24,7 @@ export function getInitialTheme(): ThemePreference {
       return stored;
     }
   } catch {}
-  return "system";
+  return "light";
 }
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
@@ -41,7 +41,7 @@ export const themeBootstrapScript = `(function() {
   try {
     var stored = localStorage.getItem("${STORAGE_KEY}");
     var mql = window.matchMedia("(prefers-color-scheme: dark)");
-    var theme = stored === "dark" || (stored !== "light" && mql.matches) ? "dark" : "light";
+    var theme = stored === "dark" ? "dark" : (stored === "system" && mql.matches ? "dark" : "light");
     document.documentElement.setAttribute("data-theme", theme);
   } catch (e) {}
 })();`;
