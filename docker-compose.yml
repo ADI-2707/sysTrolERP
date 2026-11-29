@@ -32,8 +32,9 @@ services:
       SESSION_COOKIE_SECURE: "False"
       CSRF_COOKIE_SECURE: "False"
       COMPANY_TIMEZONE: Asia/Kolkata
-      SUPER_ADMIN_USERNAME: "9999"
-      SUPER_ADMIN_PASSWORD_HASH: "argon2$$argon2id$$v=19$$m=102400,t=2,p=8$$WkllcHJ0eXJTRDdvcGtPY0FHWmY4dQ$$grNiQGj6X77dIuMVRrrWPiNz5ijZiktN1dxApY9I0TM"
+      BOOTSTRAP_SUPERADMIN_CODE: ${BOOTSTRAP_SUPERADMIN_CODE:-9999}
+      BOOTSTRAP_SUPERADMIN_EMAIL: ${BOOTSTRAP_SUPERADMIN_EMAIL:-superadmin@systrol.local}
+      BOOTSTRAP_SUPERADMIN_PASSWORD: ${BOOTSTRAP_SUPERADMIN_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy
