@@ -232,4 +232,26 @@ describe("AssignmentMatrix", () => {
     expect(cellBtn).toBeDisabled();
     expect(cellBtn).toHaveAttribute("title", "Only administrators can modify project assignments");
   });
+
+  it("filters out super administrator from assignable employee rows", async () => {
+    const dataWithSuperAdmin: AssignmentMatrixData = {
+      ...mockMatrixData,
+      employees: [
+        ...mockMatrixData.employees,
+        { id: 99, code: "9999", name: "Super Administrator" },
+      ],
+      total_employees: 3,
+    };
+    vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue(dataWithSuperAdmin);
+    render(<AssignmentMatrix />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("assignment-matrix")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("matrix-row-10")).toHaveTextContent("Alice Engineer");
+    expect(screen.getByTestId("matrix-row-20")).toHaveTextContent("Bob Technician");
+    expect(screen.queryByTestId("matrix-row-99")).not.toBeInTheDocument();
+    expect(screen.queryByText("Super Administrator")).not.toBeInTheDocument();
+  });
 });

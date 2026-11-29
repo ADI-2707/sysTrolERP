@@ -76,9 +76,10 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
 
   const filteredEmployees = useMemo(() => {
     if (!data?.employees) return [];
+    const nonSuper = data.employees.filter((e) => e.code !== "9999");
     const term = employeeSearch.trim().toLowerCase();
-    if (!term) return data.employees;
-    return data.employees.filter(
+    if (!term) return nonSuper;
+    return nonSuper.filter(
       (e) =>
         e.name.toLowerCase().includes(term) || e.code.toLowerCase().includes(term)
     );
@@ -98,6 +99,7 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
     project: AssignmentMatrixProject,
     employee: AssignmentMatrixEmployee
   ) => {
+    if (employee.code === "9999") return;
     const key = `${employee.id}:${project.id}`;
     if (togglingKeys.has(key)) return;
 
