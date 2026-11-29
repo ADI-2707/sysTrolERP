@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import type { TimesheetData, AssignedProject } from "../../types";
 import type { CellSaveStatus } from "../../hooks/useTimesheetAutosave";
-import { getDayLabel, isCurrentWeek as checkIsCurrentWeek } from "../../utils/dateUtils";
+import { getDayLabel, isCurrentWeek as checkIsCurrentWeek, formatIsoDate } from "../../utils/dateUtils";
 import { exportSiteDiary } from "../../../api/timesheets";
 import { Modal, Button, Input, RadioGroup, Radio } from "@systrol/ui";
 import { ProjectDropdownCell } from "./ProjectDropdownCell";
@@ -59,8 +59,11 @@ export function TimesheetGrid({
   const [selectedExportProjectId, setSelectedExportProjectId] = useState<number | null>(null);
   const [selectedExportFormat, setSelectedExportFormat] = useState<"pdf" | "excel">("pdf");
   const [rangeMode, setRangeMode] = useState<"week" | "month" | "custom">("week");
+  const todayStr = useMemo(() => formatIsoDate(new Date()), []);
   const [customStartDate, setCustomStartDate] = useState(timesheet.week_start_date);
-  const [customEndDate, setCustomEndDate] = useState(timesheet.week_end_date);
+  const [customEndDate, setCustomEndDate] = useState(() => {
+    return timesheet.week_end_date > todayStr ? todayStr : timesheet.week_end_date;
+  });
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [openMenuRowId, setOpenMenuRowId] = useState<number | null>(null);
@@ -69,7 +72,8 @@ export function TimesheetGrid({
     setRangeMode(mode);
     if (mode === "week") {
       setCustomStartDate(timesheet.week_start_date);
-      setCustomEndDate(timesheet.week_end_date);
+      const cappedEnd = timesheet.week_end_date > todayStr ? todayStr : timesheet.week_end_date;
+      setCustomEndDate(cappedEnd);
     } else if (mode === "month") {
       const parts = timesheet.week_start_date.split("-");
       const year = parseInt(parts[0], 10);
@@ -259,7 +263,8 @@ export function TimesheetGrid({
                   }
                   setRangeMode("week");
                   setCustomStartDate(timesheet.week_start_date);
-                  setCustomEndDate(timesheet.week_end_date);
+                  const cappedEnd = timesheet.week_end_date > todayStr ? todayStr : timesheet.week_end_date;
+                  setCustomEndDate(cappedEnd);
                   setExportError(null);
                   setIsExportModalOpen(true);
                 }}
@@ -606,6 +611,7 @@ export function TimesheetGrid({
                       size="sm"
                       className={styles.rangeDateInput}
                       value={customStartDate}
+                      max={todayStr}
                       onChange={(e) => {
                         setCustomStartDate(e.target.value);
                         setRangeMode("custom");
@@ -621,6 +627,7 @@ export function TimesheetGrid({
                       size="sm"
                       className={styles.rangeDateInput}
                       value={customEndDate}
+                      max={todayStr}
                       onChange={(e) => {
                         setCustomEndDate(e.target.value);
                         setRangeMode("custom");
