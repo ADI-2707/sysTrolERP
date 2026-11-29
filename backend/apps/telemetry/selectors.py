@@ -5,13 +5,12 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.telemetry.models import ErrorLog, RequestLog
 
 
-def check_telemetry_access(user: User | SuperAdminPrincipal) -> None:
-    is_super = isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER"
-    is_admin = isinstance(user, User) and getattr(user, "role", None) == "ADMIN"
+def check_telemetry_access(user: User) -> None:
+    is_super = getattr(user, "role", None) == "SUPER"
+    is_admin = getattr(user, "role", None) == "ADMIN"
     if not (is_super or is_admin):
         raise PermissionDenied("Access to telemetry logs is restricted to administrators.")
 
@@ -32,7 +31,7 @@ def _parse_filter_date(val: str, is_end: bool = False) -> datetime.datetime | No
 
 
 def query_request_logs(
-    user: User | SuperAdminPrincipal,
+    user: User,
     *,
     status_code: str = "",
     status_class: str = "",
@@ -89,7 +88,7 @@ def query_request_logs(
 
 
 def query_error_logs(
-    user: User | SuperAdminPrincipal,
+    user: User,
     *,
     error_class: str = "",
     search: str = "",

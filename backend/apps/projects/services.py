@@ -4,7 +4,6 @@ from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 from apps.projects.models import (
     CORE_STEPS,
@@ -48,7 +47,7 @@ def generate_unique_project_slug(name: str) -> str:
 def create_project(
     *,
     name: str,
-    creator: User | SuperAdminPrincipal,
+    creator: User,
     code: str = "",
     client_name: str = "",
     description: str = "",
@@ -79,8 +78,8 @@ def create_project(
 
     created_by = creator if isinstance(creator, User) else None
     created_by_label = (
-        f"SUPER:{creator.username}"
-        if isinstance(creator, SuperAdminPrincipal)
+        f"SUPER:{creator.employee_code}"
+        if getattr(creator, "role", None) == "SUPER"
         else creator.employee_code
     )
 
@@ -143,7 +142,7 @@ def update_step_status(
     step: ProjectStep,
     new_status: str,
     confirm: bool,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     skip_reason: str = "",
     request=None,
 ) -> ProjectStep:
@@ -206,8 +205,8 @@ def update_step_status(
         step.confirmed_at = timezone.now()
         step.confirmed_by = actor if isinstance(actor, User) else None
         step.confirmed_by_label = (
-            f"SUPER:{actor.username}"
-            if isinstance(actor, SuperAdminPrincipal)
+            f"SUPER:{actor.employee_code}"
+            if getattr(actor, "role", None) == "SUPER"
             else actor.employee_code
         )
         if new_status == StepStatus.SKIPPED:
@@ -252,7 +251,7 @@ def insert_sub_step(
     project_id: int,
     after_step_id: int,
     name: str,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> ProjectStep:
     with transaction.atomic():
@@ -326,7 +325,7 @@ def update_custom_step(
     project_id: int,
     step_id: int,
     name: str,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> ProjectStep:
     try:
@@ -361,7 +360,7 @@ def delete_custom_step(
     *,
     project_id: int,
     step_id: int,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> None:
     with transaction.atomic():
@@ -412,7 +411,7 @@ def add_project_member(
     *,
     project_id: int,
     user_id: int,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> ProjectAssignment:
     try:
@@ -427,7 +426,9 @@ def add_project_member(
 
     assigned_by = actor if isinstance(actor, User) else None
     assigned_by_label = (
-        f"SUPER:{actor.username}" if isinstance(actor, SuperAdminPrincipal) else actor.employee_code
+        f"SUPER:{actor.employee_code}"
+        if getattr(actor, "role", None) == "SUPER"
+        else actor.employee_code
     )
 
     assignment, created = ProjectAssignment.objects.get_or_create(
@@ -458,7 +459,7 @@ def remove_project_member(
     *,
     project_id: int,
     user_id: int,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> None:
     try:
@@ -489,7 +490,7 @@ def sync_project_members(
     *,
     project_id: int,
     user_ids: list[int],
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> list[ProjectAssignment]:
     with transaction.atomic():
@@ -510,8 +511,8 @@ def sync_project_members(
         current_assignments = {a.employee_id: a for a in project.assignments.all()}
         assigned_by = actor if isinstance(actor, User) else None
         assigned_by_label = (
-            f"SUPER:{actor.username}"
-            if isinstance(actor, SuperAdminPrincipal)
+            f"SUPER:{actor.employee_code}"
+            if getattr(actor, "role", None) == "SUPER"
             else actor.employee_code
         )
 

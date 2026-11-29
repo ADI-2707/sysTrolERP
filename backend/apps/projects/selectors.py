@@ -1,12 +1,11 @@
 from django.db.models import Count, F, Q, QuerySet
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.projects.models import Project, ProjectAssignment, StepStatus
 
 
 def list_projects_for_user(
-    user: User | SuperAdminPrincipal,
+    user: User,
     *,
     search: str = "",
     status_filter: str = "",
@@ -16,7 +15,7 @@ def list_projects_for_user(
 ) -> QuerySet[Project]:
     qs = Project.objects.prefetch_related("steps", "assignments__employee")
 
-    is_employee = isinstance(user, User) and user.role == "EMPLOYEE"
+    is_employee = getattr(user, "role", "") == "EMPLOYEE"
     if is_employee:
         qs = qs.filter(is_active=True)
     elif is_active is not None:

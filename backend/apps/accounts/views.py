@@ -11,8 +11,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.principals import SuperAdminPrincipal
-from apps.accounts.serializers import LoginSerializer, SuperAdminMeSerializer, UserMeSerializer
+from apps.accounts.serializers import LoginSerializer, UserMeSerializer
 from apps.accounts.services import (
     authenticate_principal,
     evaluate_login_security,
@@ -173,23 +172,6 @@ class LoginView(APIView):
             request=request,
         )
 
-        if isinstance(principal, SuperAdminPrincipal):
-            request.session.flush()
-            request.session["is_super_admin"] = True
-            request.session["super_admin_username"] = principal.username
-            request.session.modified = True
-            data = SuperAdminMeSerializer(principal).data
-            resp = Response(data, status=status.HTTP_200_OK)
-            resp.set_cookie(
-                "sys_dev_id",
-                device_id,
-                max_age=31536000,
-                httponly=True,
-                samesite="Lax",
-                secure=getattr(settings, "SESSION_COOKIE_SECURE", False),
-            )
-            return resp
-
         login(request, principal)
         request.session.modified = True
         data = UserMeSerializer(principal).data
@@ -227,9 +209,5 @@ class MeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        principal = request.user
-        if isinstance(principal, SuperAdminPrincipal):
-            data = SuperAdminMeSerializer(principal).data
-            return Response(data, status=status.HTTP_200_OK)
-        data = UserMeSerializer(principal).data
+        data = UserMeSerializer(request.user).data
         return Response(data, status=status.HTTP_200_OK)

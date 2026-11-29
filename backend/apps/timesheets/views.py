@@ -7,7 +7,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.core.pagination import StandardPageNumberPagination
 from apps.projects.models import Project
 from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetWeekStatus
@@ -83,10 +82,7 @@ class OwnTimesheetHistoryView(APIView):
     permission_classes = [IsAuthenticatedPrincipal]
 
     def get(self, request):
-        if (
-            isinstance(request.user, SuperAdminPrincipal)
-            or getattr(request.user, "role", None) == "SUPER"
-        ):
+        if getattr(request.user, "role", None) == "SUPER":
             return Response(
                 {
                     "count": 0,

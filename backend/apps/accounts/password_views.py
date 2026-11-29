@@ -4,11 +4,9 @@ from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from apps.accounts.principals import SuperAdminPrincipal
 
 
 class PasswordChangeSerializer(serializers.Serializer):
@@ -26,11 +24,6 @@ class PasswordChangeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        if isinstance(request.user, SuperAdminPrincipal):
-            raise PermissionDenied(
-                "Super admin password cannot be changed via UI. Use the management command."
-            )
-
         serializer = PasswordChangeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 

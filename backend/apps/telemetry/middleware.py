@@ -1,6 +1,5 @@
 import time
 
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.services import get_client_ip_from_meta
 from apps.telemetry.models import RequestLog
 
@@ -27,8 +26,8 @@ class RequestLoggingMiddleware:
         actor_label = "anonymous"
         user = getattr(request, "user", None)
         if user and user.is_authenticated:
-            if isinstance(user, SuperAdminPrincipal):
-                actor_label = f"SUPER:{user.username}"
+            if getattr(user, "role", None) == "SUPER":
+                actor_label = f"SUPER:{user.employee_code}"
             else:
                 actor_label = getattr(
                     user, "employee_code", getattr(user, "email", "authenticated")

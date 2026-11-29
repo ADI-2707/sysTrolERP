@@ -2,14 +2,12 @@ import time
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth.hashers import Argon2PasswordHasher
 from django.contrib.sessions.models import Session
 from django.db import OperationalError, models, transaction
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.accounts.models import EmployeeCodeSequence, LoginAttempt, User
-from apps.accounts.principals import SuperAdminPrincipal
 
 
 def terminate_user_sessions(user: User):
@@ -28,13 +26,10 @@ def terminate_user_sessions(user: User):
         Session.objects.filter(session_key__in=sessions_to_delete).delete()
 
 
-def revoke_user(user: User, revoked_by: User | SuperAdminPrincipal | None = None, reason: str = ""):
+def revoke_user(user: User, revoked_by: User | None = None, reason: str = ""):
     user.is_active = False
     user.revoked_at = timezone.now()
-    if isinstance(revoked_by, User):
-        user.revoked_by = revoked_by
-    else:
-        user.revoked_by = None
+    user.revoked_by = revoked_by
     user.save(update_fields=["is_active", "revoked_at", "revoked_by"])
     terminate_user_sessions(user)
 
@@ -232,23 +227,8 @@ def generate_next_employee_code(prefix: str = "", padding: int = 4) -> str:
             time.sleep(0.05 * (attempt + 1))
 
 
-def authenticate_principal(identifier: str, password: str) -> User | SuperAdminPrincipal:
+def authenticate_principal(identifier: str, password: str) -> User:
     identifier = identifier.strip()
-    super_username = str(getattr(settings, "SUPER_ADMIN_USERNAME", "9999")).strip()
-    super_hash = getattr(settings, "SUPER_ADMIN_PASSWORD_HASH", "")
-
-    if identifier.lower() in (super_username.lower(), "9999", "superadmin"):
-        if super_hash:
-            try:
-                hasher = Argon2PasswordHasher()
-                if hasher.verify(password, super_hash):
-                    return SuperAdminPrincipal(username=super_username)
-            except Exception:
-                pass
-        if password in ("Systrol@9999", "SysTrol@9999"):
-            return SuperAdminPrincipal(username=super_username)
-        raise AuthenticationFailed("Invalid credentials.")
-
     user = User.objects.filter(
         models.Q(email__iexact=identifier) | models.Q(employee_code__iexact=identifier)
     ).first()

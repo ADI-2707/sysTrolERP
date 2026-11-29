@@ -3,7 +3,6 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetWeekStatus
 
 
@@ -180,6 +179,6 @@ class TimesheetAdminListSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None) if request else None
         if not user or obj.status != TimesheetWeekStatus.SUBMITTED:
             return False
-        if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+        if getattr(user, "role", None) == "SUPER":
             return True
         return user.id != obj.employee_id

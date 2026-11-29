@@ -6,7 +6,6 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import EmployeeCodeSequence, User, UserRole
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.accounts.services import terminate_user_sessions
 from apps.audit import services as audit_services
 
@@ -27,7 +26,7 @@ def generate_temporary_password(length: int = 14) -> str:
 def create_employee(
     *,
     full_name: str,
-    creator: User | SuperAdminPrincipal,
+    creator: User,
     employee_code: str = "",
     email: str = "",
     phone: str = "",
@@ -103,7 +102,7 @@ def create_employee(
 def update_employee(
     *,
     user: User,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     data: dict,
     request=None,
 ) -> User:
@@ -140,7 +139,7 @@ def update_employee(
 def revoke_employee(
     *,
     user: User,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     reason: str,
     request=None,
 ):
@@ -152,7 +151,7 @@ def revoke_employee(
 
     user.is_active = False
     user.revoked_at = timezone.now()
-    user.revoked_by = actor if isinstance(actor, User) else None
+    user.revoked_by = actor
     user.save(update_fields=["is_active", "revoked_at", "revoked_by"])
 
     terminate_user_sessions(user)
@@ -172,7 +171,7 @@ def revoke_employee(
 def restore_employee(
     *,
     user: User,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     reason: str,
     request=None,
 ):
@@ -199,7 +198,7 @@ def restore_employee(
 def reset_employee_password(
     *,
     user: User,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> str:
     if user.role == UserRole.ADMIN and getattr(actor, "role", "") != "SUPER":

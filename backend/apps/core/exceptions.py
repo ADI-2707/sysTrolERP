@@ -4,8 +4,6 @@ from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
-from apps.accounts.principals import SuperAdminPrincipal
-
 
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
@@ -20,14 +18,11 @@ def custom_exception_handler(exc, context):
             request_id = getattr(request, "request_id", "") if request else ""
             actor_label = "anonymous"
             if request and hasattr(request, "user") and request.user.is_authenticated:
-                if isinstance(request.user, SuperAdminPrincipal):
-                    actor_label = f"SUPER:{request.user.username}"
-                else:
-                    actor_label = getattr(
-                        request.user,
-                        "employee_code",
-                        getattr(request.user, "email", "authenticated"),
-                    )
+                actor_label = getattr(
+                    request.user,
+                    "employee_code",
+                    getattr(request.user, "email", "authenticated"),
+                )
 
             raw_trace = traceback.format_exc()
             truncated_trace = raw_trace[:10000] if raw_trace else ""

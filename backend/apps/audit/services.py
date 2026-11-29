@@ -1,5 +1,4 @@
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.context import get_current_request
 from apps.audit.models import ActorKind, AuditLog
 
@@ -14,7 +13,7 @@ def get_client_ip_from_meta(meta):
 def record(
     *,
     action: str,
-    actor: User | SuperAdminPrincipal | None = None,
+    actor: User | None = None,
     entity_type: str = "",
     entity_id: str = "",
     summary: str = "",
@@ -33,14 +32,20 @@ def record(
         actor = request.user
 
     if actor is not None:
-        if isinstance(actor, SuperAdminPrincipal):
-            actor_kind = ActorKind.SUPER
-            actor_label = f"SUPER:{actor.username}"
-            super_only = True
-        elif isinstance(actor, User):
-            actor_kind = ActorKind.ADMIN if actor.role == "ADMIN" else ActorKind.EMPLOYEE
-            actor_user = actor
-            actor_label = actor.employee_code
+        if isinstance(actor, User):
+            if getattr(actor, "role", None) == "SUPER":
+                actor_kind = ActorKind.SUPER
+                actor_user = actor
+                actor_label = f"SUPER:{actor.employee_code}"
+                super_only = True
+            elif getattr(actor, "role", None) == "ADMIN":
+                actor_kind = ActorKind.ADMIN
+                actor_user = actor
+                actor_label = actor.employee_code
+            else:
+                actor_kind = ActorKind.EMPLOYEE
+                actor_user = actor
+                actor_label = actor.employee_code
         else:
             actor_kind = ActorKind.ANONYMOUS
             actor_label = str(actor)

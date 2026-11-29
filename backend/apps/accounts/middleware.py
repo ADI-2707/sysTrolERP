@@ -1,7 +1,5 @@
 from django.http import JsonResponse
 
-from apps.accounts.principals import SuperAdminPrincipal
-
 
 class RevocationCheckMiddleware:
     def __init__(self, get_response):
@@ -9,7 +7,7 @@ class RevocationCheckMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user and user.is_authenticated and not isinstance(user, SuperAdminPrincipal):
+        if user and user.is_authenticated:
             if not user.is_active or user.revoked_at is not None:
                 if hasattr(request, "session"):
                     request.session.flush()
@@ -43,7 +41,7 @@ class MustChangePasswordGateMiddleware:
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user and user.is_authenticated and not isinstance(user, SuperAdminPrincipal):
+        if user and user.is_authenticated:
             if getattr(user, "must_change_password", False):
                 path = request.path
                 if path not in self.ALLOWED_PATHS:

@@ -6,7 +6,6 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit import services as audit_services
 from apps.core.timezone import company_today, get_effective_today, week_bounds
 from apps.notifications.events import (
@@ -30,7 +29,7 @@ from apps.timesheets.selectors import get_own_timesheet
 def update_timesheet_policy(
     *,
     data: dict,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> TimesheetPolicy:
     policy = TimesheetPolicy.get_current()
@@ -85,7 +84,7 @@ def upsert_timesheet_cell(
     note: str = "",
     request=None,
 ) -> dict:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin cannot record timesheet entries.")
 
     try:
@@ -170,7 +169,7 @@ def bulk_upsert_timesheet_cells(
     cells: list[dict],
     request=None,
 ) -> dict:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin cannot record timesheet entries.")
 
     with transaction.atomic():
@@ -204,7 +203,7 @@ def create_timesheet_row(
     description: str = "",
     request=None,
 ) -> dict:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin cannot have timesheet rows.")
 
     try:
@@ -283,7 +282,7 @@ def delete_timesheet_row(
     row_id: int,
     request=None,
 ) -> None:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin cannot modify timesheet rows.")
 
     today = company_today()
@@ -313,7 +312,7 @@ def submit_own_timesheet(
     week_date: datetime.date | None = None,
     request=None,
 ) -> dict:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin cannot submit timesheets.")
 
     if week_date is None:
@@ -409,7 +408,7 @@ def close_expired_weeks(*, dry_run: bool = False) -> int:
 def approve_timesheet(
     *,
     timesheet_id: int,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> Timesheet:
     with transaction.atomic():
@@ -431,8 +430,8 @@ def approve_timesheet(
         timesheet.approved_at = timezone.now()
         timesheet.approved_by = actor if isinstance(actor, User) else None
         timesheet.approved_by_label = (
-            f"SUPER:{actor.username}"
-            if isinstance(actor, SuperAdminPrincipal)
+            f"SUPER:{actor.employee_code}"
+            if getattr(actor, "role", None) == "SUPER"
             else actor.employee_code
         )
         timesheet.returned_at = None
@@ -480,7 +479,7 @@ def return_timesheet(
     *,
     timesheet_id: int,
     reason: str,
-    actor: User | SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> Timesheet:
     with transaction.atomic():
@@ -502,8 +501,8 @@ def return_timesheet(
         timesheet.returned_at = timezone.now()
         timesheet.returned_by = actor if isinstance(actor, User) else None
         timesheet.returned_by_label = (
-            f"SUPER:{actor.username}"
-            if isinstance(actor, SuperAdminPrincipal)
+            f"SUPER:{actor.employee_code}"
+            if getattr(actor, "role", None) == "SUPER"
             else actor.employee_code
         )
         timesheet.return_reason = reason
@@ -557,10 +556,10 @@ def override_timesheet_by_super(
     reason: str,
     new_status: str | None = None,
     cells: list[dict] | None = None,
-    actor: SuperAdminPrincipal,
+    actor: User,
     request=None,
 ) -> Timesheet:
-    if not (isinstance(actor, SuperAdminPrincipal) or getattr(actor, "role", None) == "SUPER"):
+    if getattr(actor, "role", None) != "SUPER":
         raise PermissionDenied("Only super admin can perform timesheet override.")
 
     with transaction.atomic():

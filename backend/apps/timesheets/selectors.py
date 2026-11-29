@@ -5,7 +5,6 @@ from django.db.models import Q
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.core.timezone import company_today, get_effective_today, week_bounds
 from apps.projects.models import Project
 from apps.timesheets.models import (
@@ -27,11 +26,11 @@ def parse_week_param(week_str: str | None) -> datetime.date:
 
 
 def get_own_timesheet(
-    user: User | SuperAdminPrincipal,
+    user: User,
     week_str: str | None = None,
     client_tz: str | None = None,
 ) -> dict:
-    if isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER":
+    if getattr(user, "role", None) == "SUPER":
         raise PermissionDenied("Super admin does not have a personal timesheet.")
 
     target_date = parse_week_param(week_str)
@@ -180,7 +179,7 @@ def get_own_timesheet(
 
 def build_timesheet_detail_for_admin(
     timesheet: Timesheet,
-    current_user: User | SuperAdminPrincipal,
+    current_user: User,
 ) -> dict:
     today = company_today()
     monday = timesheet.week_start_date
@@ -269,11 +268,8 @@ def build_timesheet_detail_for_admin(
             }
         )
 
-    is_super = (
-        isinstance(current_user, SuperAdminPrincipal)
-        or getattr(current_user, "role", None) == "SUPER"
-    )
-    is_own = isinstance(current_user, User) and current_user.id == timesheet.employee_id
+    is_super = getattr(current_user, "role", None) == "SUPER"
+    is_own = current_user.id == timesheet.employee_id
     can_authorize = timesheet.status == TimesheetWeekStatus.SUBMITTED and (is_super or not is_own)
 
     return {
@@ -312,7 +308,7 @@ def get_timesheet_for_admin(
     *,
     employee_param: str,
     week_param: str,
-    current_user: User | SuperAdminPrincipal,
+    current_user: User,
 ) -> dict:
     target_date = parse_week_param(week_param)
     monday, _ = week_bounds(target_date)

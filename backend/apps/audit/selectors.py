@@ -4,12 +4,11 @@ from django.db.models import Q, QuerySet
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import User
-from apps.accounts.principals import SuperAdminPrincipal
 from apps.audit.models import AuditLog
 
 
 def query_audit_logs(
-    user: User | SuperAdminPrincipal,
+    user: User,
     *,
     action: str = "",
     actor: str = "",
@@ -19,8 +18,8 @@ def query_audit_logs(
     end_date: str = "",
     search: str = "",
 ) -> QuerySet[AuditLog]:
-    is_super = isinstance(user, SuperAdminPrincipal) or getattr(user, "role", None) == "SUPER"
-    is_admin = isinstance(user, User) and getattr(user, "role", None) == "ADMIN"
+    is_super = getattr(user, "role", None) == "SUPER"
+    is_admin = getattr(user, "role", None) == "ADMIN"
 
     if not (is_super or is_admin):
         raise PermissionDenied("Access to audit logs is restricted to administrators.")
