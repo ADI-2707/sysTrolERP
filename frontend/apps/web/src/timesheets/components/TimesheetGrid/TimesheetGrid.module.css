@@ -555,18 +555,31 @@
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--color-brand-30-primary);
-  background: rgba(31, 122, 77, 0.08);
-  border: 1px solid var(--color-brand-30-primary);
+  color: #000000;
+  background: var(--color-neutral-60-surface);
+  border: 1px solid var(--color-neutral-60-border-subtle);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
 }
 
-.exportDiaryHeaderBtn:hover {
-  background-color: var(--color-brand-30-primary);
+:global([data-theme="dark"]) .exportDiaryHeaderBtn {
   color: #ffffff;
+}
+
+.exportDiaryHeaderBtn:hover,
+.exportDiaryHeaderBtn:hover:not(:disabled) {
+  color: var(--color-brand-30-primary);
+  border-color: var(--color-brand-30-primary);
+  background-color: rgba(31, 122, 77, 0.08);
+}
+
+:global([data-theme="dark"]) .exportDiaryHeaderBtn:hover,
+:global([data-theme="dark"]) .exportDiaryHeaderBtn:hover:not(:disabled) {
+  color: var(--color-brand-30-primary);
+  border-color: var(--color-brand-30-primary);
+  background-color: rgba(34, 197, 94, 0.12);
 }
 
 .modalContent {
