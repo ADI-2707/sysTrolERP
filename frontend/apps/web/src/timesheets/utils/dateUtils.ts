@@ -1,3 +1,13 @@
+export function getCompanyToday(timeZone = "Asia/Kolkata", dateInput = new Date()): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return formatter.format(dateInput);
+}
+
 export function parseIsoDate(isoDate: string): Date {
   const [year, month, day] = isoDate.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day));

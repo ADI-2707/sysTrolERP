@@ -6,6 +6,7 @@ import {
   addWeeks,
   formatWeekDisplay,
   getDayLabel,
+  getCompanyToday,
 } from "./dateUtils";
 
 describe("dateUtils", () => {
@@ -51,5 +52,11 @@ describe("dateUtils", () => {
     expect(label.dayName).toBe("Mon");
     expect(label.dayNumber).toBe(23);
     expect(label.formatted).toBe("Mon 23");
+  });
+
+  it("formats company today based on timezone", () => {
+    const utcEvening = new Date("2026-11-29T20:00:00Z");
+    expect(getCompanyToday("Asia/Kolkata", utcEvening)).toBe("2026-11-30");
+    expect(getCompanyToday("UTC", utcEvening)).toBe("2026-11-29");
   });
 });
