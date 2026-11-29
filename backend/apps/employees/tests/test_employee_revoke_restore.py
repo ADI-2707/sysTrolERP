@@ -121,3 +121,49 @@ def test_admin_cannot_revoke_admin_only_super_can():
     assert success_resp.status_code == 200
     admin2.refresh_from_db()
     assert admin2.is_active is False
+
+
+@pytest.mark.django_db
+def test_super_admin_cannot_be_revoked_or_restored():
+    admin = User.objects.create_user(
+        email="admin.guard@example.com",
+        employee_code="SYS-0235",
+        full_name="Admin Guard",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+    admin_client = APIClient()
+    admin_client.force_authenticate(user=admin)
+
+    resp = admin_client.post(
+        reverse("employee_revoke", kwargs={"pk": super_admin.id}),
+        {"reason": "Malicious attempt"},
+        format="json",
+    )
+    assert resp.status_code == 403
+    assert "Super administrator accounts cannot be revoked" in resp.data["message"]
+
+    super_client = APIClient()
+    super_client.force_authenticate(user=super_admin)
+
+    resp_super = super_client.post(
+        reverse("employee_revoke", kwargs={"pk": super_admin.id}),
+        {"reason": "Accidental attempt"},
+        format="json",
+    )
+    assert resp_super.status_code == 403
+    assert "Super administrator accounts cannot be revoked" in resp_super.data["message"]
+
+    resp_restore = admin_client.post(
+        reverse("employee_restore", kwargs={"pk": super_admin.id}),
+        {"reason": "Restore attempt"},
+        format="json",
+    )
+    assert resp_restore.status_code == 403
+    assert "Super administrator accounts cannot be modified" in resp_restore.data["message"]

@@ -80,3 +80,42 @@ def test_update_employee_duplicate_email():
     )
     assert response.status_code == 400
     assert "email" in response.data["fields"]
+
+
+@pytest.mark.django_db
+def test_super_admin_profile_cannot_be_updated_by_subordinates():
+    admin = User.objects.create_user(
+        email="admin.up3@example.com",
+        employee_code="SYS-0225",
+        full_name="Admin 3",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+    admin_client = APIClient()
+    admin_client.force_authenticate(user=admin)
+
+    resp = admin_client.patch(
+        reverse("employee_detail", kwargs={"pk": super_admin.id}),
+        {"full_name": "Tampered Name"},
+        format="json",
+    )
+    assert resp.status_code == 403
+    assert "Super administrator profile cannot be modified" in resp.data["message"]
+
+    super_client = APIClient()
+    super_client.force_authenticate(user=super_admin)
+
+    resp_own = super_client.patch(
+        reverse("employee_detail", kwargs={"pk": super_admin.id}),
+        {"phone": "+919876543210"},
+        format="json",
+    )
+    assert resp_own.status_code == 200
+    super_admin.refresh_from_db()
+    assert super_admin.phone == "+919876543210"

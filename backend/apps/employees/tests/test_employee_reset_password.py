@@ -84,3 +84,43 @@ def test_super_admin_can_reset_admin_password():
     resp = client.post(reverse("employee_reset_password", kwargs={"pk": admin.id}), format="json")
     assert resp.status_code == 200
     assert "temporary_password" in resp.data
+
+
+@pytest.mark.django_db
+def test_super_admin_password_cannot_be_reset():
+    admin = User.objects.create_user(
+        email="admin.r4@example.com",
+        employee_code="SYS-0245",
+        full_name="Admin R4",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+    admin_client = APIClient()
+    admin_client.force_authenticate(user=admin)
+
+    resp_admin = admin_client.post(
+        reverse("employee_reset_password", kwargs={"pk": super_admin.id}), format="json"
+    )
+    assert resp_admin.status_code == 403
+    assert (
+        "Super administrator password cannot be reset through employee management"
+        in resp_admin.data["message"]
+    )
+
+    super_client = APIClient()
+    super_client.force_authenticate(user=super_admin)
+
+    resp_super = super_client.post(
+        reverse("employee_reset_password", kwargs={"pk": super_admin.id}), format="json"
+    )
+    assert resp_super.status_code == 403
+    assert (
+        "Super administrator password cannot be reset through employee management"
+        in resp_super.data["message"]
+    )

@@ -106,6 +106,9 @@ def update_employee(
     data: dict,
     request=None,
 ) -> User:
+    if getattr(user, "role", "") == "SUPER" and str(getattr(actor, "id", "")) != str(user.id):
+        raise PermissionDenied("Super administrator profile cannot be modified by another user.")
+
     new_email = data.get("email")
     if new_email and new_email.lower() != user.email.lower():
         if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
@@ -143,6 +146,9 @@ def revoke_employee(
     reason: str,
     request=None,
 ):
+    if getattr(user, "role", "") == "SUPER":
+        raise PermissionDenied("Super administrator accounts cannot be revoked.")
+
     if hasattr(actor, "id") and actor.id == user.id:
         raise PermissionDenied("Self-revocation is not allowed.")
 
@@ -175,6 +181,9 @@ def restore_employee(
     reason: str,
     request=None,
 ):
+    if getattr(user, "role", "") == "SUPER":
+        raise PermissionDenied("Super administrator accounts cannot be modified.")
+
     if user.role == UserRole.ADMIN and getattr(actor, "role", "") != "SUPER":
         raise PermissionDenied("Only the super administrator can restore an admin.")
 
@@ -201,6 +210,11 @@ def reset_employee_password(
     actor: User,
     request=None,
 ) -> str:
+    if getattr(user, "role", "") == "SUPER":
+        raise PermissionDenied(
+            "Super administrator password cannot be reset through employee management."
+        )
+
     if user.role == UserRole.ADMIN and getattr(actor, "role", "") != "SUPER":
         raise PermissionDenied("Only the super administrator can reset an admin's password.")
 
