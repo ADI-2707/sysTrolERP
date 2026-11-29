@@ -116,6 +116,18 @@ def test_admin_timesheet_viewing():
         super_client = APIClient()
         super_client.force_login(super_admin)
 
+        res_super_own_ts = super_client.get(
+            f"/api/timesheets/?employee={super_admin.employee_code}&week=2026-11-23"
+        )
+        assert res_super_own_ts.status_code == 403
+        assert "Super administrator does not have timesheets." in str(res_super_own_ts.json())
+
+        res_admin_view_super = admin_client.get(
+            f"/api/timesheets/?employee={super_admin.employee_code}&week=2026-11-23"
+        )
+        assert res_admin_view_super.status_code == 403
+        assert "Super administrator does not have timesheets." in str(res_admin_view_super.json())
+
         res_super_pending = super_client.get("/api/timesheets/pending/")
         assert res_super_pending.status_code == 200
         super_results = res_super_pending.json()["results"]

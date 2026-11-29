@@ -313,13 +313,16 @@ def get_timesheet_for_admin(
     target_date = parse_week_param(week_param)
     monday, _ = week_bounds(target_date)
 
-    if employee_param.isdigit():
-        user = User.objects.filter(pk=int(employee_param)).first()
-    else:
-        user = User.objects.filter(employee_code=employee_param.strip()).first()
+    stripped = employee_param.strip()
+    user = User.objects.filter(employee_code=stripped).first()
+    if not user and stripped.isdigit():
+        user = User.objects.filter(pk=int(stripped)).first()
 
     if not user:
         raise NotFound("Employee not found.")
+
+    if getattr(user, "role", None) == "SUPER":
+        raise PermissionDenied("Super administrator does not have timesheets.")
 
     timesheet = Timesheet.objects.filter(
         employee=user,
@@ -346,7 +349,8 @@ def list_timesheets_for_admin(
     search: str = "",
 ):
     qs = (
-        Timesheet.objects.select_related("employee")
+        Timesheet.objects.exclude(employee__role="SUPER")
+        .select_related("employee")
         .prefetch_related("rows__entries")
         .order_by("-week_start_date", "employee__employee_code")
     )
@@ -391,10 +395,11 @@ def get_timesheet_dashboard_summary(week_str: str | None = None) -> dict:
     monday, sunday = week_bounds(target_date)
 
     policy = TimesheetPolicy.get_current()
-    active_employees_count = User.objects.filter(is_active=True).count()
+    active_employees_count = User.objects.filter(is_active=True).exclude(role="SUPER").count()
 
     week_timesheets = list(
         Timesheet.objects.filter(week_start_date=monday)
+        .exclude(employee__role="SUPER")
         .select_related("employee")
         .prefetch_related("rows__entries")
     )
@@ -404,7 +409,11 @@ def get_timesheet_dashboard_summary(week_str: str | None = None) -> dict:
     open_count = sum(1 for ts in week_timesheets if ts.status == TimesheetWeekStatus.OPEN)
     returned_count = sum(1 for ts in week_timesheets if ts.status == TimesheetWeekStatus.RETURNED)
 
-    all_pending_count = Timesheet.objects.filter(status=TimesheetWeekStatus.SUBMITTED).count()
+    all_pending_count = (
+        Timesheet.objects.filter(status=TimesheetWeekStatus.SUBMITTED)
+        .exclude(employee__role="SUPER")
+        .count()
+    )
 
     week_days = [monday + datetime.timedelta(days=i) for i in range(7)]
 
