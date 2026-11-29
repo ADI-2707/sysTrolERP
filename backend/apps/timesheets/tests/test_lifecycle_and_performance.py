@@ -46,6 +46,8 @@ def test_full_timesheet_lifecycle():
             creator=admin1,
             member_ids=[emp.id],
         )
+        project.created_at = datetime.datetime(2026, 11, 23, 9, 0, tzinfo=datetime.timezone.utc)
+        project.save(update_fields=["created_at"])
 
         emp_client = APIClient()
         emp_client.force_login(emp)
