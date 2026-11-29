@@ -20,6 +20,7 @@ describe("CreateProjectModal", () => {
     expect(screen.getByRole("heading", { name: "Create Project" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Project ID \/ Code/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Project Name/i)).toBeInTheDocument();
+    expect(screen.getByTestId("submit-create-project-btn")).toBeDisabled();
     expect(screen.queryByText(/Initial Assigned Members/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("create-project-employee-search")).not.toBeInTheDocument();
     expect(screen.queryByTestId("initial-members-list")).not.toBeInTheDocument();

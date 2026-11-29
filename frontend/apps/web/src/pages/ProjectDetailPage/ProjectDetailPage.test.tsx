@@ -609,10 +609,13 @@ describe("ProjectDetailPage", () => {
     const modal = screen.getByTestId("skip-step-modal");
     expect(modal).toBeInTheDocument();
 
+    const confirmBtn = screen.getByTestId("confirm-skip-step-btn");
+    expect(confirmBtn).toBeDisabled();
+
     const reasonInput = screen.getByTestId("skip-reason-input");
     fireEvent.change(reasonInput, { target: { value: "Pre-fabricated unit purchased directly" } });
+    expect(confirmBtn).toBeEnabled();
 
-    const confirmBtn = screen.getByTestId("confirm-skip-step-btn");
     fireEvent.click(confirmBtn);
 
     await waitFor(() => {

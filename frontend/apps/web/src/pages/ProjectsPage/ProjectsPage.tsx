@@ -221,7 +221,7 @@ export function ProjectsPage() {
           className={styles.tabPanel}
           data-testid="assignments-matrix-panel"
         >
-          <AssignmentMatrix />
+          <AssignmentMatrix canManage={canManageProjects} />
         </div>
       )}
 

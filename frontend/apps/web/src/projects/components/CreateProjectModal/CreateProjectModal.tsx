@@ -199,7 +199,7 @@ export function CreateProjectModal({
               type="submit"
               variant="primary"
               loading={isLoading}
-              disabled={isLoading}
+              disabled={!code.trim() || !name.trim() || isLoading}
               data-testid="submit-create-project-btn"
             >
               Create Project

@@ -12,7 +12,11 @@ import type {
 } from "../../types";
 import styles from "./AssignmentMatrix.module.css";
 
-export function AssignmentMatrix() {
+export interface AssignmentMatrixProps {
+  canManage?: boolean;
+}
+
+export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {}) {
   const { addToast } = useToast();
   const [data, setData] = useState<AssignmentMatrixData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -259,7 +263,8 @@ export function AssignmentMatrix() {
                           type="button"
                           className={styles.cellBtn}
                           onClick={() => handleToggle(proj, emp)}
-                          disabled={isToggling}
+                          disabled={isToggling || !canManage}
+                          title={!canManage ? "Only administrators can modify project assignments" : undefined}
                           aria-label={`${emp.name} on ${proj.name}: ${isAssigned ? "Assigned" : "Not assigned"}`}
                           aria-pressed={isAssigned}
                           data-testid={`matrix-cell-${emp.id}-${proj.id}`}

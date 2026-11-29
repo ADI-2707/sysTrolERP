@@ -219,4 +219,17 @@ describe("AssignmentMatrix", () => {
     });
     expect(screen.getByText(/Showing 1–25 of 50 employees/)).toBeInTheDocument();
   });
+
+  it("disables matrix cell buttons when canManage is false", async () => {
+    vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue(mockMatrixData);
+    render(<AssignmentMatrix canManage={false} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("matrix-cell-10-101")).toBeInTheDocument();
+    });
+
+    const cellBtn = screen.getByTestId("matrix-cell-10-101");
+    expect(cellBtn).toBeDisabled();
+    expect(cellBtn).toHaveAttribute("title", "Only administrators can modify project assignments");
+  });
 });

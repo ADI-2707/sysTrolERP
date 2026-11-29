@@ -674,6 +674,7 @@ export function ProjectDetailPage() {
               }}
               data-testid="confirm-complete-step-btn"
               loading={isUpdatingStatus}
+              disabled={isUpdatingStatus}
             >
               Confirm Completion
             </Button>
@@ -720,6 +721,7 @@ export function ProjectDetailPage() {
               variant="danger"
               data-testid="confirm-skip-step-btn"
               loading={isSkipping}
+              disabled={!skipReason.trim() || isSkipping}
             >
               Confirm Skip
             </Button>
