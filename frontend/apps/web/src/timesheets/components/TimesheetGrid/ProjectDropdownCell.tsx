@@ -12,6 +12,7 @@ export interface ProjectDropdownCellProps {
   canEdit: boolean;
   isEmptyRow?: boolean;
   onExportSiteDiary?: (format: "pdf" | "excel") => void;
+  onMenuToggle?: (isOpen: boolean) => void;
 }
 
 export function ProjectDropdownCell({
@@ -23,6 +24,7 @@ export function ProjectDropdownCell({
   canEdit,
   isEmptyRow = false,
   onExportSiteDiary,
+  onMenuToggle,
 }: ProjectDropdownCellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -38,6 +40,7 @@ export function ProjectDropdownCell({
       }
       if (diaryMenuRef.current && !diaryMenuRef.current.contains(event.target as Node)) {
         setIsDiaryMenuOpen(false);
+        onMenuToggle?.(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -47,7 +50,7 @@ export function ProjectDropdownCell({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isOpen, isDiaryMenuOpen]);
+  }, [isOpen, isDiaryMenuOpen, onMenuToggle]);
 
   const selectableProjects = useMemo(() => {
     return availableProjects.filter((p) => {
@@ -68,7 +71,7 @@ export function ProjectDropdownCell({
 
   if (project) {
     return (
-      <div className={styles.assignedContainer}>
+      <div className={[styles.assignedContainer, isDiaryMenuOpen && styles.menuOpen].filter(Boolean).join(" ")}>
         <div className={styles.projectInfo}>
           <span className={styles.projectCode} title={project.code}>
             {project.code}
@@ -79,13 +82,17 @@ export function ProjectDropdownCell({
         </div>
         <div className={styles.rowActionsGroup}>
           {onExportSiteDiary && (
-            <div className={styles.diaryMenuWrapper} ref={diaryMenuRef}>
+            <div className={[styles.diaryMenuWrapper, isDiaryMenuOpen && styles.menuOpen].filter(Boolean).join(" ")} ref={diaryMenuRef}>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className={styles.diaryExportBtn}
-                onClick={() => setIsDiaryMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  const next = !isDiaryMenuOpen;
+                  setIsDiaryMenuOpen(next);
+                  onMenuToggle?.(next);
+                }}
                 title="Site Diary Options"
                 aria-label={`Export site diary for ${project.code}`}
                 data-testid={`export-site-diary-btn-${project.id}`}
@@ -100,6 +107,7 @@ export function ProjectDropdownCell({
                     role="menuitem"
                     onClick={() => {
                       setIsDiaryMenuOpen(false);
+                      onMenuToggle?.(false);
                       onExportSiteDiary("pdf");
                     }}
                     data-testid={`export-pdf-${project.id}`}
@@ -112,6 +120,7 @@ export function ProjectDropdownCell({
                     role="menuitem"
                     onClick={() => {
                       setIsDiaryMenuOpen(false);
+                      onMenuToggle?.(false);
                       onExportSiteDiary("excel");
                     }}
                     data-testid={`export-excel-${project.id}`}

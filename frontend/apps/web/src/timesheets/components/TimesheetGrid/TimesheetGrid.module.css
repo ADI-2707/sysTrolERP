@@ -381,6 +381,10 @@
   box-sizing: border-box;
 }
 
+.stickyProjectCell.menuOpen {
+  z-index: 150;
+}
+
 .daySubCellsWrapper {
   padding: 0;
   border-right: 1px solid var(--color-neutral-60-border-subtle);

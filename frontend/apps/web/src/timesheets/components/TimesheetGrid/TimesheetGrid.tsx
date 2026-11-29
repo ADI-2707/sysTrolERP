@@ -63,6 +63,7 @@ export function TimesheetGrid({
   const [customEndDate, setCustomEndDate] = useState(timesheet.week_end_date);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [openMenuRowId, setOpenMenuRowId] = useState<number | null>(null);
 
   const handleRangeModeChange = (mode: "week" | "month" | "custom") => {
     setRangeMode(mode);
@@ -340,7 +341,14 @@ export function TimesheetGrid({
               return (
                 <tr key={row.id} className={styles.gridRow} data-testid={`timesheet-row-${row.id}`}>
                   {/* Sticky Project Column */}
-                  <td className={styles.stickyProjectCell}>
+                  <td
+                    className={[
+                      styles.stickyProjectCell,
+                      openMenuRowId === row.id && styles.menuOpen,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
                     <ProjectDropdownCell
                       project={row.project}
                       availableProjects={availableProjects}
@@ -350,6 +358,7 @@ export function TimesheetGrid({
                       canEdit={canEdit}
                       isEmptyRow={isEmptyRow}
                       onExportSiteDiary={(format) => handleExportSiteDiary(row.project.id, format)}
+                      onMenuToggle={(isOpen) => setOpenMenuRowId(isOpen ? row.id : null)}
                     />
                   </td>
 
