@@ -94,3 +94,34 @@ def test_project_member_assignment_workflow():
     assert AuditLog.objects.filter(
         action="PROJECT_MEMBERS_SYNC", entity_id=str(project.id)
     ).exists()
+
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
+    res_add_super = client.post(
+        f"/api/projects/{project.id}/members/",
+        {"user_id": super_admin.id},
+        format="json",
+    )
+    assert res_add_super.status_code == 400
+    assert "Super administrator cannot be assigned to projects" in str(res_add_super.json())
+
+    res_sync_super = client.put(
+        f"/api/projects/{project.id}/members/",
+        {"user_ids": [emp2.id, super_admin.id]},
+        format="json",
+    )
+    assert res_sync_super.status_code == 400
+    assert "Active assignable users" in str(res_sync_super.json())
+
+    prj_super = create_project(
+        name="Project Ignoring Super",
+        creator=admin,
+        member_ids=[emp2.id, super_admin.id],
+    )
+    assigned_user_ids = list(prj_super.assignments.values_list("employee_id", flat=True))
+    assert emp2.id in assigned_user_ids
+    assert super_admin.id not in assigned_user_ids

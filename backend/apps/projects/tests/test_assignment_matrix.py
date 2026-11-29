@@ -29,6 +29,12 @@ def test_assignment_matrix_endpoint():
         is_active=False,
         password="ValidPassword123!",
     )
+    super_admin = User.objects.create_superuser(
+        employee_code="9999",
+        email="superadmin@example.com",
+        full_name="Super Administrator",
+        password="ValidPassword123!",
+    )
 
     prj_active = create_project(
         name="Active Project",
@@ -61,6 +67,7 @@ def test_assignment_matrix_endpoint():
     assert "SYS-0001" in emp_codes
     assert "SYS-0002" in emp_codes
     assert "SYS-0003" not in emp_codes
+    assert "9999" not in emp_codes
 
     prj_codes = [p["code"] for p in data["projects"]]
     assert prj_active.code in prj_codes
