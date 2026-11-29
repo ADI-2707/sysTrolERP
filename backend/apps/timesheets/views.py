@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
 from apps.core.pagination import StandardPageNumberPagination
+from apps.core.timezone import company_today
 from apps.projects.models import Project
 from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetWeekStatus
 from apps.timesheets.reports.excel_generator import generate_site_diary_excel
@@ -408,8 +409,14 @@ class SiteDiaryExportView(APIView):
                 {"project_id": ["No recorded entries for this project in the selected timesheet."]}
             )
 
+        today = company_today()
         monday = timesheet.week_start_date
-        week_days = [monday + timedelta(days=i) for i in range(7)]
+        if monday > today:
+            raise ValidationError({"timesheet_id": ["Cannot export site diary for a future week."]})
+
+        week_days = [
+            monday + timedelta(days=i) for i in range(7) if (monday + timedelta(days=i)) <= today
+        ]
         policy = TimesheetPolicy.get_current()
 
         if format_type in ("excel", "xlsx"):

@@ -155,3 +155,62 @@ def test_site_diary_permission_isolation_and_admin_access():
     )
     assert res_admin.status_code == 200
     assert res_admin.content.startswith(b"%PDF-")
+
+
+@pytest.mark.django_db
+def test_site_diary_future_week_rejected():
+    emp = User.objects.create_user(
+        email="future_tester@example.com",
+        employee_code="SYS-0499",
+        full_name="Future Tester",
+        password="Password123!",
+    )
+    project = Project.objects.create(code="PRJ-FUT", name="Future Prj", slug="prj-fut")
+    future_monday = datetime.date(2099, 1, 5)
+    timesheet = Timesheet.objects.create(employee=emp, week_start_date=future_monday)
+    row = TimesheetRow.objects.create(timesheet=timesheet, project=project)
+    TimesheetEntry.objects.create(row=row, date=future_monday, hours=Decimal("8.00"))
+
+    client = APIClient()
+    client.force_authenticate(user=emp)
+    res = client.get(f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}")
+    assert res.status_code == 400
+    assert "future week" in str(res.json()).lower()
+
+
+@pytest.mark.django_db
+def test_site_diary_status_watermark_lifecycle():
+    from apps.timesheets.models import TimesheetWeekStatus
+
+    emp = User.objects.create_user(
+        email="watermark_tester@example.com",
+        employee_code="SYS-0498",
+        full_name="Watermark Tester",
+        password="Password123!",
+    )
+    project = Project.objects.create(code="PRJ-WM", name="Watermark Prj", slug="prj-wm")
+    monday = datetime.date(2026, 11, 23)
+    timesheet = Timesheet.objects.create(
+        employee=emp,
+        week_start_date=monday,
+        status=TimesheetWeekStatus.OPEN,
+    )
+    row = TimesheetRow.objects.create(timesheet=timesheet, project=project)
+    TimesheetEntry.objects.create(row=row, date=monday, hours=Decimal("8.00"))
+
+    client = APIClient()
+    client.force_authenticate(user=emp)
+
+    res_open = client.get(f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}")
+    assert res_open.status_code == 200
+    assert res_open.content.startswith(b"%PDF-")
+
+    timesheet.status = TimesheetWeekStatus.SUBMITTED
+    timesheet.save(update_fields=["status"])
+    res_sub = client.get(f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}")
+    assert res_sub.status_code == 200
+
+    timesheet.status = TimesheetWeekStatus.APPROVED
+    timesheet.save(update_fields=["status"])
+    res_app = client.get(f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}")
+    assert res_app.status_code == 200

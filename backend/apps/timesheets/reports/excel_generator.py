@@ -71,8 +71,8 @@ def generate_site_diary_excel(
         ref_num = f"SD-{project.code}-{period_start.strftime('%Y%m%d')}-{period_end.strftime('%Y%m%d')}-{engineer.employee_code}"
     else:
         engineer = timesheet.employee
-        period_start = timesheet.week_start_date
-        period_end = period_start + date.resolution * 6
+        period_start = week_days[0] if week_days else timesheet.week_start_date
+        period_end = week_days[-1] if week_days else (period_start + date.resolution * 6)
         period_label = f"{period_start.strftime('%d/%m/%Y')} — {period_end.strftime('%d/%m/%Y')}"
         ref_num = f"SD-{project.code}-{period_start.strftime('%Y%m%d')}-{engineer.employee_code}"
 

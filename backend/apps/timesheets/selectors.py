@@ -471,6 +471,13 @@ def get_site_diary_range_data(
     start_date: datetime.date,
     end_date: datetime.date,
 ) -> dict:
+    today = company_today()
+    if start_date > today:
+        raise ValidationError({"date_range": ["Cannot export site diary for future dates."]})
+
+    if end_date > today:
+        end_date = today
+
     if start_date > end_date:
         raise ValidationError({"date_range": ["start_date must be before or equal to end_date."]})
 
@@ -546,6 +553,14 @@ def get_site_diary_range_data(
             }
         )
 
+    statuses = set(entries_qs.values_list("row__timesheet__status", flat=True))
+    if not statuses or any(s in ("OPEN", "RETURNED") for s in statuses):
+        watermark_text = "DRAFT — WORK IN PROGRESS"
+    elif any(s == "SUBMITTED" for s in statuses):
+        watermark_text = "PENDING APPROVAL"
+    else:
+        watermark_text = "sysTrol"
+
     return {
         "employee": user,
         "project": project,
@@ -560,4 +575,5 @@ def get_site_diary_range_data(
         "total_overtime_hours": total_overtime,
         "days": days_data,
         "has_entries": len(entries_qs) > 0,
+        "watermark_text": watermark_text,
     }

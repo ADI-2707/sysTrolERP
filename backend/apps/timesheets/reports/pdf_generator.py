@@ -19,6 +19,8 @@ from reportlab.platypus import (
 
 
 class WatermarkCanvas(canvas.Canvas):
+    watermark_text = "sysTrol"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.pages = []
@@ -38,11 +40,16 @@ class WatermarkCanvas(canvas.Canvas):
 
     def draw_watermark(self):
         self.saveState()
-        self.setFont("Helvetica-Bold", 68)
-        self.setFillColor(colors.HexColor("#0F172A"), alpha=0.06)
+        text = getattr(self, "watermark_text", "sysTrol")
+        is_draft = "DRAFT" in text or "PENDING" in text
+        font_size = 40 if len(text) > 12 else 68
+        self.setFont("Helvetica-Bold", font_size)
+        color = colors.HexColor("#DC2626") if is_draft else colors.HexColor("#0F172A")
+        alpha = 0.08 if is_draft else 0.06
+        self.setFillColor(color, alpha=alpha)
         self.translate(A4[0] / 2.0, A4[1] / 2.0)
         self.rotate(45)
-        self.drawCentredString(0, 0, "sysTrol")
+        self.drawCentredString(0, 0, text)
         self.restoreState()
 
     def draw_footer(self, total_pages):
@@ -191,6 +198,19 @@ def generate_site_diary_pdf(
         )
     )
 
+    if timesheet:
+        status = getattr(timesheet, "status", "")
+        if status in ("OPEN", "RETURNED"):
+            watermark_text = "DRAFT — WORK IN PROGRESS"
+        elif status == "SUBMITTED":
+            watermark_text = "PENDING APPROVAL"
+        else:
+            watermark_text = "sysTrol"
+    elif range_data and "watermark_text" in range_data:
+        watermark_text = range_data["watermark_text"]
+    else:
+        watermark_text = "sysTrol"
+
     if range_data:
         engineer = range_data["employee"]
         project = range_data["project"]
@@ -201,8 +221,8 @@ def generate_site_diary_pdf(
         ref_num = f"SD-{project.code}-{period_start.strftime('%Y%m%d')}-{period_end.strftime('%Y%m%d')}-{engineer.employee_code}"
     else:
         engineer = timesheet.employee
-        period_start = timesheet.week_start_date
-        period_end = period_start + date.resolution * 6
+        period_start = week_days[0] if week_days else timesheet.week_start_date
+        period_end = week_days[-1] if week_days else (period_start + date.resolution * 6)
         period_label = f"{period_start.strftime('%d/%m/%Y')} — {period_end.strftime('%d/%m/%Y')}"
         ref_num = f"SD-{project.code}-{period_start.strftime('%Y%m%d')}-{engineer.employee_code}"
 
@@ -484,5 +504,10 @@ def generate_site_diary_pdf(
 
     story.append(KeepTogether(dual_sign_table))
 
-    doc.build(story, canvasmaker=WatermarkCanvas)
+    def canvas_factory(*args, **kwargs):
+        c = WatermarkCanvas(*args, **kwargs)
+        c.watermark_text = watermark_text
+        return c
+
+    doc.build(story, canvasmaker=canvas_factory)
     return buffer.getvalue()
