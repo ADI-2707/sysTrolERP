@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 
 import pytest
@@ -43,6 +44,8 @@ def test_cell_upsert_lifecycle():
             creator=admin,
             member_ids=[emp1.id],
         )
+        project.created_at = datetime.datetime(2026, 11, 23, 9, 0, 0, tzinfo=datetime.timezone.utc)
+        project.save(update_fields=["created_at"])
 
         inactive_project = create_project(
             name="Inactive Project",
@@ -154,3 +157,23 @@ def test_cell_upsert_lifecycle():
             format="json",
         )
         assert res_submitted.status_code == 400
+
+        project_midweek = create_project(
+            name="Midweek Plant",
+            creator=admin,
+            member_ids=[emp1.id],
+        )
+        ts.status = TimesheetWeekStatus.OPEN
+        ts.save()
+
+        res_pre_creation = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project_midweek.id,
+                "date": "2026-11-23",
+                "hours": "4.00",
+            },
+            format="json",
+        )
+        assert res_pre_creation.status_code == 400
+        assert "prior to project creation date" in str(res_pre_creation.json())

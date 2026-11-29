@@ -153,3 +153,27 @@ def test_cell_and_week_editability_with_time_machine():
             )
             is False
         )
+
+        project_created_date = datetime.date(2026, 11, 24)
+        assert (
+            is_cell_editable(
+                cell_date=monday,
+                week_start_date=monday,
+                week_status=TimesheetWeekStatus.OPEN,
+                project_is_active=True,
+                is_assigned=True,
+                project_created_date=project_created_date,
+            )
+            is False
+        )
+        assert (
+            is_cell_editable(
+                cell_date=tuesday,
+                week_start_date=monday,
+                week_status=TimesheetWeekStatus.OPEN,
+                project_is_active=True,
+                is_assigned=True,
+                project_created_date=project_created_date,
+            )
+            is True
+        )

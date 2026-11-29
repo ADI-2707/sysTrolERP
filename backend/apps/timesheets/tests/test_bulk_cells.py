@@ -1,3 +1,5 @@
+import datetime
+
 import pytest
 import time_machine
 from rest_framework.test import APIClient
@@ -30,11 +32,15 @@ def test_bulk_cell_save():
             creator=admin,
             member_ids=[emp.id],
         )
+        project1.created_at = datetime.datetime(2026, 11, 23, 9, 0, tzinfo=datetime.timezone.utc)
+        project1.save(update_fields=["created_at"])
         project2 = create_project(
             name="Substation Beta",
             creator=admin,
             member_ids=[emp.id],
         )
+        project2.created_at = datetime.datetime(2026, 11, 23, 9, 0, tzinfo=datetime.timezone.utc)
+        project2.save(update_fields=["created_at"])
 
         client = APIClient()
         client.force_login(emp)

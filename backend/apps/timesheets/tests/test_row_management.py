@@ -99,3 +99,21 @@ def test_timesheet_row_management_lifecycle():
 
         res_del_locked = client.delete(f"/api/timesheets/me/rows/{new_row_id}/")
         assert res_del_locked.status_code == 400
+
+        ts.status = TimesheetWeekStatus.OPEN
+        ts.save()
+
+        with time_machine.travel("2026-12-07 10:00:00+05:30"):
+            future_project = create_project(
+                name="Future Project",
+                creator=admin,
+                member_ids=[emp1.id],
+            )
+
+        res_past_week_row = client.post(
+            "/api/timesheets/me/rows/",
+            {"project_id": future_project.id, "week": "2026-11-23"},
+            format="json",
+        )
+        assert res_past_week_row.status_code == 400
+        assert "did not exist during this week" in str(res_past_week_row.json())
