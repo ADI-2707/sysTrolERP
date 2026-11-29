@@ -568,7 +568,7 @@ export function TimesheetGrid({
                 <div className={styles.rangePresetGroup}>
                   <Button
                     type="button"
-                    variant={rangeMode === "week" ? "primary" : "secondary"}
+                    variant="secondary"
                     size="sm"
                     className={[
                       styles.rangePresetBtn,
@@ -581,7 +581,7 @@ export function TimesheetGrid({
                   </Button>
                   <Button
                     type="button"
-                    variant={rangeMode === "month" ? "primary" : "secondary"}
+                    variant="secondary"
                     size="sm"
                     className={[
                       styles.rangePresetBtn,
@@ -594,7 +594,7 @@ export function TimesheetGrid({
                   </Button>
                   <Button
                     type="button"
-                    variant={rangeMode === "custom" ? "primary" : "secondary"}
+                    variant="secondary"
                     size="sm"
                     className={[
                       styles.rangePresetBtn,
