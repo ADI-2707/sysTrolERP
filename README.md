@@ -9,7 +9,7 @@ Industrial enterprise resource planning system with 14-stage project tracking, s
 - **14-Stage Project Lifecycle**: Complete tracking across `ENQUIRY`, `SALES_VISIT`, `PROCUREMENT`, `ENGINEERING`, `MANUFACTURING`, `DISPATCH`, `ERECTION`, `COMMISSIONING`, `COLD_TRIAL`, `HOT_TRIAL`, `PERFORMANCE_GUARANTEE_TEST`, `MOM_AND_HANDOVER`, `PAYMENT`, and `AMC`.
 - **Dynamic Sub-step Insertion**: Flexible sub-step insertion rules preserving historical completed milestones.
 - **Strict Timesheet Workflow**: Cell-level editability rules, 0.25h increments, daily regular vs overtime hour tracking, automatic Sunday week submission, and multi-tier approval flows.
-- **Security & Multi-Tier RBAC**: Super Administrator (env-only credentials), Administrators, and Employees with Argon2 password hashing, lockout throttles, and immediate revocation session termination.
+- **Security & Multi-Tier RBAC**: Super Administrator (idempotent bootstrap provisioning), Administrators, and Employees with Argon2 password hashing, lockout throttles, and immediate revocation session termination.
 - **Append-Only Audit & Telemetry**: Immutable audit trails, HTTP traffic capture, error logs with trace drawers, and streaming CSV/Gzip log exports.
 - **Zero-Comment Architecture**: 100% comment-free source code across Python, TypeScript, and CSS enforced in CI.
 - **Rigorous Test Suite**: 96% backend unit/integration coverage, full Vitest component & a11y (axe-core) suites, and Playwright critical journey E2E specs.
@@ -21,7 +21,7 @@ Industrial enterprise resource planning system with 14-stage project tracking, s
 | Layer | Technologies |
 |---|---|
 | **Backend** | Python 3.12, Django 5.2 LTS, Django REST Framework, drf-spectacular, psycopg 3, Gunicorn |
-| **Authentication** | Session cookies, CSRF protection, Argon2 hashing, environment-only Super Admin principal |
+| **Authentication** | Session cookies, CSRF protection, Argon2 hashing, idempotent Super Admin database bootstrap |
 | **Database** | SQLite (development/tests), PostgreSQL 16 (production) |
 | **Frontend** | Node 22 LTS, React 18.3, Vite 6, TypeScript 5.x (strict), React Router 6, TanStack Query 5 |
 | **Design System** | Custom `@systrol/ui` design system with CSS Modules, token variables, light/dark themes, zero icon/UI libraries |

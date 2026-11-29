@@ -135,10 +135,9 @@ describe("ChangePasswordPage", () => {
     });
   });
 
-  it("displays notice when user is super administrator", () => {
+  it("renders form when user is super administrator", () => {
     renderPage(true);
-    expect(screen.getByRole("heading", { name: "Super Administrator Notice" })).toBeInTheDocument();
-    expect(screen.getByText(/configured via environment variables/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Set New Password" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Current Password/i)).toBeInTheDocument();
   });
 });

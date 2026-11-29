@@ -13,28 +13,8 @@ export function ChangePasswordPage() {
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  const { isSuperAdmin, refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
   const navigate = useNavigate();
-
-  if (isSuperAdmin) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.card}>
-          <div className={styles.header}>
-            <h1 className={styles.title}>Super Administrator Notice</h1>
-          </div>
-          <div className={styles.superAdminNotice}>
-            Super Administrator credentials are configured via environment variables and cannot be modified through the web interface. Please use the administrative management command on the host.
-          </div>
-          <Link to="/">
-            <Button variant="primary" className={styles.submitBtn}>
-              Back to Dashboard
-            </Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -50,24 +50,31 @@ DATABASE_URL=postgres://systrol:your_secure_db_password@postgres:5432/systrol
 # Company Timezone
 COMPANY_TIMEZONE=Asia/Kolkata
 
-# Super Administrator Credentials (Environment-Only, Not in Database)
-SUPER_ADMIN_USERNAME=superadmin
-SUPER_ADMIN_PASSWORD_HASH=$argon2id$v=19$m=65536,t=3,p=4$your-generated-argon2-hash-here
+# Super Administrator Bootstrap Credentials (Initial Deployment)
+BOOTSTRAP_SUPERADMIN_CODE=9999
+BOOTSTRAP_SUPERADMIN_EMAIL=superadmin@yourcompany.com
+BOOTSTRAP_SUPERADMIN_PASSWORD=your-secure-initial-password-here
 
 # Security Headers & SSL
 SECURE_SSL_REDIRECT=True
 SECURE_HSTS_SECONDS=31536000
 ```
 
-### Generating Super Admin Password Hash
+### Initial Super Admin Provisioning
 
-Run the management command to generate an Argon2 password hash:
+When the backend container starts up for the first time, `entrypoint.sh` automatically runs:
 
 ```bash
-python backend/manage.py generate_super_admin_hash --password "YourStrongPassword123!"
+python manage.py bootstrap_superadmin
 ```
 
-Copy the generated hash into `SUPER_ADMIN_PASSWORD_HASH` in `.env`.
+This command creates the root Super Administrator in PostgreSQL with `role="SUPER"` and `must_change_password=True`. On subsequent restarts, the command detects the existing super administrator and safely skips creation.
+
+You can also run it manually at any time:
+
+```bash
+docker compose exec backend python manage.py bootstrap_superadmin --password "YourStrongPassword123!"
+```
 
 ---
 

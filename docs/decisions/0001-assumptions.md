@@ -42,8 +42,8 @@ Timesheet weeks follow the lifecycle: OPEN -> SUBMITTED -> APPROVED or RETURNED.
 ### 6. User Hierarchy and Creation
 Admins create, edit, and revoke employees. The super admin alone creates, restores, or revokes admins.
 
-### 7. Super Admin Principal
-The super admin principal is credentialed via environment variables (`SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD_HASH`) using Argon2, and does not exist as a database user row. Password rotation is restricted to a dedicated CLI command.
+### 7. Super Admin Principal & Provisioning
+The super administrator is a first-class database `User` with `role="SUPER"` and `is_superuser=True`. It is provisioned idempotently on initial deployment via the `bootstrap_superadmin` management command reading `BOOTSTRAP_SUPERADMIN_PASSWORD` (and optional code/email). In-app self-service password rotation is fully enabled, and password change on first login is enforced via `must_change_password=True`.
 
 ### 8. Authoritative Timezone
 All date, time, and week boundary calculations are determined by the server using the configured company timezone (`Asia/Kolkata` by default).
