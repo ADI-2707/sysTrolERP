@@ -281,6 +281,7 @@ export function LoginPage() {
                 type="submit"
                 variant="primary"
                 loading={isSubmitting}
+                disabled={isSubmitting}
                 rightIcon={<IconArrowRight size={16} />}
                 className={styles.submitBtn}
                 data-testid="login-submit-btn"

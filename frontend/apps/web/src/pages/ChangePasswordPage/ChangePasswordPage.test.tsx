@@ -50,6 +50,7 @@ describe("ChangePasswordPage", () => {
     expect(screen.getByLabelText(/^New Password/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Confirm New Password/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update Password & Continue" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update Password & Continue" })).toBeDisabled();
   });
 
   it("validates password length and matching confirmation", async () => {

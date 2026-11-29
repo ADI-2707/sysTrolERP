@@ -146,6 +146,7 @@ export function ChangePasswordPage() {
             variant="primary"
             size="lg"
             loading={isSubmitting}
+            disabled={isSubmitting || !currentPassword || !newPassword || !confirmPassword}
             className={styles.submitBtn}
           >
             Update Password &amp; Continue
