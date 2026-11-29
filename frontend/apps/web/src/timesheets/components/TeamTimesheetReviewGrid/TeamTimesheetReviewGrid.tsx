@@ -189,6 +189,8 @@ export function TeamTimesheetReviewGrid({
             ) : (
               filteredTimesheets.map((ts) => {
                 const isProcessing = isProcessingId === ts.id;
+                const totalHoursNum = parseFloat(ts.total_hours || "0");
+                const isNothingToOverride = ts.status === "OPEN" && (isNaN(totalHoursNum) || totalHoursNum === 0);
 
                 return (
                   <tr key={ts.id} className={styles.tr} data-testid={`timesheet-row-${ts.id}`}>
@@ -260,9 +262,10 @@ export function TeamTimesheetReviewGrid({
                           <Button
                             variant="danger"
                             size="sm"
-                            disabled={isProcessing}
+                            disabled={isProcessing || isNothingToOverride}
                             onClick={() => setOverrideItem(ts)}
                             data-testid={`override-btn-${ts.id}`}
+                            title={isNothingToOverride ? "Nothing to override for an open timesheet with 0 hours" : undefined}
                           >
                             Override
                           </Button>

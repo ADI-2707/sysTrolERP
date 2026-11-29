@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useMemo, type FormEvent } from "react";
 import { Modal, Button } from "@systrol/ui";
 import type { TimesheetStatus } from "../../types";
 import styles from "./SuperAdminOverrideModal.module.css";
@@ -26,19 +26,33 @@ export function SuperAdminOverrideModal({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const availableOptions = useMemo(() => {
+    const allOptions: { value: TimesheetStatus; label: string }[] = [
+      { value: "APPROVED", label: "APPROVED (Force Approve)" },
+      { value: "OPEN", label: "OPEN (Force Reopen)" },
+      { value: "RETURNED", label: "RETURNED (Force Return)" },
+    ];
+    return allOptions.filter((opt) => opt.value !== currentStatus);
+  }, [currentStatus]);
+
   useEffect(() => {
     if (isOpen) {
-      setNewStatus(currentStatus === "APPROVED" ? "OPEN" : "APPROVED");
+      const defaultStatus = availableOptions[0]?.value || (currentStatus === "APPROVED" ? "OPEN" : "APPROVED");
+      setNewStatus(defaultStatus);
       setReason("");
       setError(null);
     }
-  }, [isOpen, currentStatus]);
+  }, [isOpen, currentStatus, availableOptions]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = reason.trim();
     if (!trimmed) {
       setError("Audit reason is required for super admin override.");
+      return;
+    }
+    if (newStatus === currentStatus) {
+      setError("Target status must be different from current status.");
       return;
     }
 
@@ -93,9 +107,11 @@ export function SuperAdminOverrideModal({
             onChange={(e) => setNewStatus(e.target.value as TimesheetStatus)}
             data-testid="override-status-select"
           >
-            <option value="APPROVED">APPROVED (Force Approve)</option>
-            <option value="OPEN">OPEN (Force Reopen)</option>
-            <option value="RETURNED">RETURNED (Force Return)</option>
+            {availableOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -129,7 +145,7 @@ export function SuperAdminOverrideModal({
             type="submit"
             variant="danger"
             loading={isLoading}
-            disabled={!reason.trim()}
+            disabled={!reason.trim() || newStatus === currentStatus}
             data-testid="confirm-override-button"
           >
             Apply Override

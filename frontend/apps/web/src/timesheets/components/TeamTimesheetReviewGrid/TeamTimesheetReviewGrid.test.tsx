@@ -284,6 +284,49 @@ describe("TeamTimesheetReviewGrid", () => {
     });
   });
 
+  it("disables override button when an open timesheet has zero hours", () => {
+    const emptyOpenTimesheets: TeamTimesheetItem[] = [
+      {
+        id: 104,
+        employee: {
+          id: 4,
+          code: "SYS-004",
+          name: "Test Employee_1",
+          designation: "Technician",
+          department: "Service",
+        },
+        week_start_date: "2026-11-23",
+        week_end_date: "2026-11-29",
+        status: "OPEN",
+        total_hours: "0.0h",
+        submitted_at: null,
+        approved_at: null,
+        approved_by_label: null,
+        returned_at: null,
+        returned_by_label: null,
+        return_reason: null,
+        can_approve: false,
+      },
+    ];
+
+    render(
+      <TeamTimesheetReviewGrid
+        timesheets={emptyOpenTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        onOverride={vi.fn()}
+        isSuper={true}
+      />
+    );
+
+    const overrideBtn = screen.getByTestId("override-btn-104");
+    expect(overrideBtn).toBeDisabled();
+    expect(overrideBtn).toHaveAttribute(
+      "title",
+      "Nothing to override for an open timesheet with 0 hours"
+    );
+  });
+
   it("filters timesheets by department and all pending toggle", () => {
     const handleDept = vi.fn();
     const handleAllPending = vi.fn();

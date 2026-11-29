@@ -70,4 +70,21 @@ describe("SuperAdminOverrideModal", () => {
     fireEvent.click(screen.getByText("Cancel"));
     expect(handleClose).toHaveBeenCalled();
   });
+
+  it("excludes current status from selectable target statuses", () => {
+    render(
+      <SuperAdminOverrideModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        employeeName="John Engineer"
+        weekRange="Nov 23 - Nov 29"
+        currentStatus="OPEN"
+      />
+    );
+
+    expect(screen.queryByRole("option", { name: /OPEN/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /APPROVED/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /RETURNED/ })).toBeInTheDocument();
+  });
 });
