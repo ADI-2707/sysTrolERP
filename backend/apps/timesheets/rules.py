@@ -30,6 +30,7 @@ def is_cell_editable(
     project_is_active: bool,
     is_assigned: bool = True,
     today: datetime.date | None = None,
+    project_created_date: datetime.date | None = None,
 ) -> bool:
     if today is None:
         today = company_today()
@@ -40,6 +41,9 @@ def is_cell_editable(
         return False
 
     if not project_is_active:
+        return False
+
+    if project_created_date and cell_date < project_created_date:
         return False
 
     if week_status not in (TimesheetWeekStatus.OPEN, TimesheetWeekStatus.RETURNED):

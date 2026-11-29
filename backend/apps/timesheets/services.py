@@ -109,6 +109,7 @@ def upsert_timesheet_cell(
             week_start_date=monday,
         )
 
+        project_created_date = project.created_at.date() if project.created_at else None
         editable = is_cell_editable(
             cell_date=cell_date,
             week_start_date=monday,
@@ -116,8 +117,17 @@ def upsert_timesheet_cell(
             project_is_active=project.is_active,
             is_assigned=True,
             today=today,
+            project_created_date=project_created_date,
         )
         if not editable:
+            if project_created_date and cell_date < project_created_date:
+                raise ValidationError(
+                    {
+                        "cell": [
+                            f"Cannot log hours for '{project.name}' on {cell_date} prior to project creation date ({project_created_date})."
+                        ]
+                    }
+                )
             raise ValidationError(
                 {"cell": ["This cell is not editable (past deadline, future day, or locked week)."]}
             )
@@ -218,6 +228,7 @@ def create_timesheet_row(
         week_date = company_today()
 
     monday, _ = week_bounds(week_date)
+    sunday = monday + datetime.timedelta(days=6)
     today = company_today()
 
     with transaction.atomic():
@@ -228,6 +239,16 @@ def create_timesheet_row(
 
         if not can_edit_week(week_start_date=monday, status=timesheet.status, today=today):
             raise ValidationError({"week": ["This timesheet week is not editable."]})
+
+        project_created_date = project.created_at.date() if project.created_at else None
+        if project_created_date and project_created_date > sunday:
+            raise ValidationError(
+                {
+                    "project_id": [
+                        "Cannot add row for a project that did not exist during this week."
+                    ]
+                }
+            )
 
         if TimesheetRow.objects.filter(timesheet=timesheet, project=project).exists():
             raise ValidationError(
@@ -250,6 +271,7 @@ def create_timesheet_row(
                 project_is_active=True,
                 is_assigned=True,
                 today=today,
+                project_created_date=project_created_date,
             )
             row_entries.append(
                 {

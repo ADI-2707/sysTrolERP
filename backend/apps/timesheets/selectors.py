@@ -47,7 +47,9 @@ def get_own_timesheet(
 
     policy = TimesheetPolicy.get_current()
 
-    active_projects = list(Project.objects.filter(is_active=True).order_by("code"))
+    active_projects = list(
+        Project.objects.filter(is_active=True, created_at__date__lte=sunday).order_by("code")
+    )
     assigned_projects = active_projects
     assigned_project_ids = {p.id for p in assigned_projects}
 
@@ -93,6 +95,7 @@ def get_own_timesheet(
 
             project_tz = getattr(r.project, "site_timezone", None)
             cell_effective_today = get_effective_today(client_tz, project_tz)
+            project_created_date = r.project.created_at.date() if r.project.created_at else None
             editable = is_cell_editable(
                 cell_date=d,
                 week_start_date=monday,
@@ -100,6 +103,7 @@ def get_own_timesheet(
                 project_is_active=r.project.is_active,
                 is_assigned=is_assigned,
                 today=cell_effective_today,
+                project_created_date=project_created_date,
             )
 
             row_entries.append(
@@ -121,6 +125,9 @@ def get_own_timesheet(
                     "name": r.project.name,
                     "slug": r.project.slug,
                     "is_active": r.project.is_active,
+                    "created_at": r.project.created_at.date().isoformat()
+                    if r.project.created_at
+                    else None,
                 },
                 "description": r.description,
                 "row_total": str(row_total),
@@ -233,6 +240,7 @@ def build_timesheet_detail_for_admin(
             hours_dec = entry.hours if entry else Decimal("0.00")
             row_total += hours_dec
 
+            project_created_date = r.project.created_at.date() if r.project.created_at else None
             editable = is_cell_editable(
                 cell_date=d,
                 week_start_date=monday,
@@ -240,6 +248,7 @@ def build_timesheet_detail_for_admin(
                 project_is_active=r.project.is_active,
                 is_assigned=is_assigned,
                 today=today,
+                project_created_date=project_created_date,
             )
 
             row_entries.append(
@@ -261,6 +270,9 @@ def build_timesheet_detail_for_admin(
                     "name": r.project.name,
                     "slug": r.project.slug,
                     "is_active": r.project.is_active,
+                    "created_at": r.project.created_at.date().isoformat()
+                    if r.project.created_at
+                    else None,
                 },
                 "description": r.description,
                 "row_total": str(row_total),
