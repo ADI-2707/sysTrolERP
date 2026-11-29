@@ -214,3 +214,33 @@ def test_site_diary_status_watermark_lifecycle():
     timesheet.save(update_fields=["status"])
     res_app = client.get(f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}")
     assert res_app.status_code == 200
+
+
+@pytest.mark.django_db
+def test_site_diary_custom_range_zero_entries_for_assigned_project():
+    from apps.projects.models import ProjectAssignment
+
+    emp = User.objects.create_user(
+        email="range_zero@example.com",
+        employee_code="SYS-0501",
+        full_name="Range Zero Tester",
+        password="Password123!",
+    )
+    project = Project.objects.create(code="PRJ-Z1", name="Zero Entry Prj", slug="prj-z1")
+    unrelated_project = Project.objects.create(code="PRJ-Z2", name="Unrelated Prj", slug="prj-z2")
+    ProjectAssignment.objects.create(project=project, employee=emp)
+
+    client = APIClient()
+    client.force_authenticate(user=emp)
+
+    res_assigned = client.get(
+        f"/api/timesheets/site-diary/?project_id={project.id}&start_date=2026-11-23&end_date=2026-11-24&format=pdf"
+    )
+    assert res_assigned.status_code == 200
+    assert res_assigned.content.startswith(b"%PDF-")
+
+    res_unassigned = client.get(
+        f"/api/timesheets/site-diary/?project_id={unrelated_project.id}&start_date=2026-11-23&end_date=2026-11-24&format=pdf"
+    )
+    assert res_unassigned.status_code == 400
+    assert "not assigned" in res_unassigned.json()["fields"]["project_id"][0]

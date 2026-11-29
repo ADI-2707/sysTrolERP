@@ -150,7 +150,16 @@ def test_date_range_export_validation_errors(range_export_fixture):
     res3 = client.get(
         f"/api/timesheets/site-diary/?project_id={project.id}&start_date=2026-11-01&end_date=2026-11-05"
     )
-    assert res3.status_code == 400
+    assert res3.status_code == 200
+
+    unassigned_project = Project.objects.create(
+        code="PRJ-UNASSIGNED", name="Unassigned Prj", slug="prj-unassigned"
+    )
+    res4 = client.get(
+        f"/api/timesheets/site-diary/?project_id={unassigned_project.id}&start_date=2026-10-14&end_date=2026-10-20"
+    )
+    assert res4.status_code == 400
+    assert "not assigned" in res4.json()["fields"]["project_id"][0]
 
 
 @pytest.mark.django_db

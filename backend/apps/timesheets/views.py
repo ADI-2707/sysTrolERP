@@ -9,8 +9,8 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
 from apps.core.pagination import StandardPageNumberPagination
 from apps.core.timezone import company_today
-from apps.projects.models import Project
-from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetWeekStatus
+from apps.projects.models import Project, ProjectAssignment
+from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetRow, TimesheetWeekStatus
 from apps.timesheets.reports.excel_generator import generate_site_diary_excel
 from apps.timesheets.reports.pdf_generator import generate_site_diary_pdf
 from apps.timesheets.selectors import (
@@ -339,21 +339,24 @@ class SiteDiaryExportView(APIView):
             else:
                 target_employee_id = request.user.id
 
+            if role == "EMPLOYEE":
+                is_assigned = (
+                    ProjectAssignment.objects.filter(
+                        employee_id=target_employee_id, project_id=project_id
+                    ).exists()
+                    or TimesheetRow.objects.filter(
+                        timesheet__employee_id=target_employee_id, project_id=project_id
+                    ).exists()
+                )
+                if not is_assigned:
+                    raise ValidationError({"project_id": ["You are not assigned to this project."]})
+
             range_data = get_site_diary_range_data(
                 employee_id=target_employee_id,
                 project_id=project_id,
                 start_date=start_date,
                 end_date=end_date,
             )
-
-            if not range_data["has_entries"]:
-                raise ValidationError(
-                    {
-                        "project_id": [
-                            "No recorded entries for this project in the selected date range."
-                        ]
-                    }
-                )
 
             project = range_data["project"]
             engineer = range_data["employee"]
