@@ -437,4 +437,45 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
       });
     });
   });
+
+  it("disables submit timesheet button when total hours is 0 or no rows exist", () => {
+    const emptyTimesheet = {
+      ...mockTimesheet,
+      total_week_hours: "0.0",
+      rows: [],
+    };
+
+    render(
+      <TimesheetGrid
+        timesheet={emptyTimesheet}
+        onSubmitTimesheet={vi.fn()}
+      />
+    );
+
+    const submitBtn = screen.getByTestId("submit-timesheet-btn");
+    expect(submitBtn).toBeDisabled();
+    expect(submitBtn).toHaveAttribute("title", "Cannot submit timesheet with zero hours");
+  });
+
+  it("disables download diary button when custom date range is inverted", () => {
+    render(
+      <TimesheetGrid
+        timesheet={mockTimesheet}
+        onExportSiteDiary={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("open-export-diary-modal-btn"));
+    fireEvent.click(screen.getByTestId("preset-custom-btn"));
+
+    const startDateInput = screen.getByTestId("range-start-date");
+    const endDateInput = screen.getByTestId("range-end-date");
+
+    fireEvent.change(startDateInput, { target: { value: "2026-12-31" } });
+    fireEvent.change(endDateInput, { target: { value: "2026-01-01" } });
+
+    const downloadBtn = screen.getByTestId("confirm-download-diary-btn");
+    expect(downloadBtn).toBeDisabled();
+    expect(downloadBtn).toHaveAttribute("title", "Please select a valid custom date range");
+  });
 });

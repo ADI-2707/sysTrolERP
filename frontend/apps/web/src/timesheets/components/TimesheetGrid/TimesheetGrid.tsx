@@ -274,6 +274,12 @@ export function TimesheetGrid({
                   variant="primary"
                   size="sm"
                   className={styles.submitTimesheetBtn}
+                  disabled={parseFloat(timesheet.total_week_hours || "0") === 0 || timesheet.rows.length === 0}
+                  title={
+                    parseFloat(timesheet.total_week_hours || "0") === 0 || timesheet.rows.length === 0
+                      ? "Cannot submit timesheet with zero hours"
+                      : undefined
+                  }
                   onClick={onSubmitTimesheet}
                   data-testid="submit-timesheet-btn"
                 >
@@ -658,7 +664,18 @@ export function TimesheetGrid({
                   size="sm"
                   className={styles.modalDownloadBtn}
                   loading={isExporting}
-                  disabled={isExporting}
+                  disabled={
+                    isExporting ||
+                    timesheet.rows.length === 0 ||
+                    (rangeMode === "custom" && (!customStartDate || !customEndDate || customStartDate > customEndDate))
+                  }
+                  title={
+                    timesheet.rows.length === 0
+                      ? "No project rows to export"
+                      : rangeMode === "custom" && (!customStartDate || !customEndDate || customStartDate > customEndDate)
+                      ? "Please select a valid custom date range"
+                      : undefined
+                  }
                   onClick={() => {
                     const pid = selectedExportProjectId ?? timesheet.rows[0]?.project.id;
                     if (pid) {
