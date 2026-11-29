@@ -182,7 +182,7 @@ class EmployeeLookupView(APIView):
         except ValueError:
             limit_val = 50
 
-        qs = User.objects.filter(is_active=True, revoked_at__isnull=True)
+        qs = User.objects.filter(is_active=True, revoked_at__isnull=True).exclude(role="SUPER")
         if search:
             qs = qs.filter(
                 Q(full_name__icontains=search)

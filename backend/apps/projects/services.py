@@ -112,7 +112,9 @@ def create_project(
         ProjectStep.objects.bulk_create(steps_to_create)
 
         if member_ids:
-            valid_users = list(User.objects.filter(id__in=set(member_ids), is_active=True))
+            valid_users = list(
+                User.objects.filter(id__in=set(member_ids), is_active=True).exclude(role="SUPER")
+            )
             assignments = [
                 ProjectAssignment(
                     project=project,
@@ -424,6 +426,9 @@ def add_project_member(
     except User.DoesNotExist:
         raise ValidationError({"user_id": ["Active employee not found."]})
 
+    if getattr(employee, "role", None) == "SUPER":
+        raise ValidationError({"user_id": ["Super administrator cannot be assigned to projects."]})
+
     assigned_by = actor if isinstance(actor, User) else None
     assigned_by_label = (
         f"SUPER:{actor.employee_code}"
@@ -500,12 +505,14 @@ def sync_project_members(
             raise ValidationError({"project": ["Project not found."]})
 
         unique_ids = list(dict.fromkeys(user_ids))
-        valid_users = list(User.objects.filter(id__in=unique_ids, is_active=True))
+        valid_users = list(
+            User.objects.filter(id__in=unique_ids, is_active=True).exclude(role="SUPER")
+        )
         if len(valid_users) != len(unique_ids):
             found_ids = {u.id for u in valid_users}
             missing = set(unique_ids) - found_ids
             raise ValidationError(
-                {"user_ids": [f"Active users with IDs {sorted(missing)} not found."]}
+                {"user_ids": [f"Active assignable users with IDs {sorted(missing)} not found."]}
             )
 
         current_assignments = {a.employee_id: a for a in project.assignments.all()}

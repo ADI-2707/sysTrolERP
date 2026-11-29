@@ -103,7 +103,7 @@ def get_assignment_matrix(
 ) -> dict:
     import math
 
-    emp_qs = User.objects.filter(is_active=True, revoked_at__isnull=True)
+    emp_qs = User.objects.filter(is_active=True, revoked_at__isnull=True).exclude(role="SUPER")
     if employee_search:
         s = employee_search.strip()
         emp_qs = emp_qs.filter(Q(full_name__icontains=s) | Q(employee_code__icontains=s))
