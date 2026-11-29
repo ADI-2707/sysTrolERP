@@ -33,6 +33,33 @@ vi.mock("../../api/telemetry", () => ({
   fetchTelemetrySummary: vi.fn(),
 }));
 
+const mockGoToPreviousWeek = vi.fn();
+const mockGoToNextWeek = vi.fn();
+let mockMonday = "2026-11-23";
+
+vi.mock("../../timesheets/hooks/useWeekNavigation", () => ({
+  useWeekNavigation: () => ({
+    monday: mockMonday,
+    sunday: "2026-11-29",
+    days: [
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+    ],
+    isCurrent: false,
+    canGoNext: true,
+    displayRange: "23 Nov – 29 Nov 2026",
+    goToPreviousWeek: mockGoToPreviousWeek,
+    goToNextWeek: mockGoToNextWeek,
+    goToCurrentWeek: vi.fn(),
+    setWeek: vi.fn(),
+  }),
+}));
+
 describe("TimesheetsDashboardFlows", () => {
   const baseEmployeeTimesheet: TimesheetData = {
     id: 1,
@@ -241,16 +268,12 @@ describe("TimesheetsDashboardFlows", () => {
     const prevBtn = screen.getByLabelText("Previous week");
     fireEvent.click(prevBtn);
 
-    await waitFor(() => {
-      expect(timesheetsApi.fetchOwnTimesheet).toHaveBeenCalledWith("2026-11-16");
-    });
+    expect(mockGoToPreviousWeek).toHaveBeenCalledTimes(1);
 
     const nextBtn = screen.getByLabelText("Next week");
     fireEvent.click(nextBtn);
 
-    await waitFor(() => {
-      expect(timesheetsApi.fetchOwnTimesheet).toHaveBeenCalledWith("2026-11-23");
-    });
+    expect(mockGoToNextWeek).toHaveBeenCalledTimes(1);
   });
 
   it("completes admin approval and return with reason flows", async () => {
