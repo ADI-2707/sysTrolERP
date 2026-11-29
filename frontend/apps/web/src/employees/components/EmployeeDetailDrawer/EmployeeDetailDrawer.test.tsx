@@ -229,4 +229,64 @@ describe("EmployeeDetailDrawer", () => {
       expect(screen.getByTestId("drawer-emp-name")).toBeInTheDocument();
     });
   });
+
+  it("protects super administrator profile from mutation by subordinates", async () => {
+    const superAdminDetail: EmployeeDetailData = {
+      ...mockDetail,
+      id: 99,
+      employee_code: "9999",
+      full_name: "Super Administrator",
+      role: "SUPER",
+    };
+
+    vi.mocked(employeesApi.fetchEmployeeDetail).mockResolvedValueOnce(superAdminDetail);
+
+    renderDrawer({
+      employeeId: 99,
+      canManage: true,
+      isSuperAdmin: false,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-emp-name")).toHaveTextContent("Super Administrator");
+    });
+
+    expect(timesheetsApi.fetchTeamTimesheets).not.toHaveBeenCalled();
+    expect(screen.getByTestId("drawer-no-timesheets")).toHaveTextContent(
+      "Super administrator does not have timesheets."
+    );
+
+    expect(screen.queryByTestId("drawer-actions")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-edit-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-reset-pw-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-revoke-btn")).not.toBeInTheDocument();
+  });
+
+  it("limits super administrator actions even when viewed by super administrator", async () => {
+    const superAdminDetail: EmployeeDetailData = {
+      ...mockDetail,
+      id: 99,
+      employee_code: "9999",
+      full_name: "Super Administrator",
+      role: "SUPER",
+    };
+
+    vi.mocked(employeesApi.fetchEmployeeDetail).mockResolvedValueOnce(superAdminDetail);
+
+    renderDrawer({
+      employeeId: 99,
+      canManage: true,
+      isSuperAdmin: true,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-emp-name")).toHaveTextContent("Super Administrator");
+    });
+
+    expect(screen.getByTestId("drawer-edit-btn")).toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-reset-pw-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-super-reset-admin-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-revoke-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drawer-restore-btn")).not.toBeInTheDocument();
+  });
 });

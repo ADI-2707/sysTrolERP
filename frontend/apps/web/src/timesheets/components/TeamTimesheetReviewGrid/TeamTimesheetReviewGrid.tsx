@@ -191,6 +191,7 @@ export function TeamTimesheetReviewGrid({
                 const isProcessing = isProcessingId === ts.id;
                 const totalHoursNum = parseFloat(ts.total_hours || "0");
                 const isNothingToOverride = ts.status === "OPEN" && (isNaN(totalHoursNum) || totalHoursNum === 0);
+                const isSuperAdminEmployee = ts.employee.code === "9999";
 
                 return (
                   <tr key={ts.id} className={styles.tr} data-testid={`timesheet-row-${ts.id}`}>
@@ -248,17 +249,19 @@ export function TeamTimesheetReviewGrid({
 
                     <td className={styles.td}>
                       <div className={styles.actionsGroup}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={isProcessing}
-                          onClick={() => setReviewItem(ts)}
-                          data-testid={`review-btn-${ts.id}`}
-                        >
-                          Review
-                        </Button>
+                        {!isSuperAdminEmployee && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={isProcessing}
+                            onClick={() => setReviewItem(ts)}
+                            data-testid={`review-btn-${ts.id}`}
+                          >
+                            Review
+                          </Button>
+                        )}
 
-                        {isSuper && onOverride && (
+                        {isSuper && onOverride && !isSuperAdminEmployee && (
                           <Button
                             variant="danger"
                             size="sm"

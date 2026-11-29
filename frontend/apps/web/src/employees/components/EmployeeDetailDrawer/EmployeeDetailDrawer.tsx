@@ -39,6 +39,8 @@ export function EmployeeDetailDrawer({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isSuperAdminEmployee = employee?.role === "SUPER" || employee?.employee_code === "9999";
+
   const loadData = useCallback(async (id: number) => {
     setIsLoading(true);
     setError(null);
@@ -46,10 +48,14 @@ export function EmployeeDetailDrawer({
       const empData = await fetchEmployeeDetail(id);
       setEmployee(empData);
 
-      try {
-        const tsData = await fetchTeamTimesheets({ employee: empData.employee_code });
-        setTimesheets(tsData.results || []);
-      } catch {
+      if (empData.role !== "SUPER" && empData.employee_code !== "9999") {
+        try {
+          const tsData = await fetchTeamTimesheets({ employee: empData.employee_code });
+          setTimesheets(tsData.results || []);
+        } catch {
+          setTimesheets([]);
+        }
+      } else {
         setTimesheets([]);
       }
     } catch (err: unknown) {
@@ -220,7 +226,11 @@ export function EmployeeDetailDrawer({
                 <h4 className={styles.sectionTitle}>Recent Timesheets</h4>
               </div>
               <div className={styles.listGroup} data-testid="drawer-timesheets-list">
-                {timesheets.length === 0 ? (
+                {isSuperAdminEmployee ? (
+                  <div className={styles.emptyText} data-testid="drawer-no-timesheets">
+                    Super administrator does not have timesheets.
+                  </div>
+                ) : timesheets.length === 0 ? (
                   <div className={styles.emptyText} data-testid="drawer-no-timesheets">
                     No timesheet submissions recorded.
                   </div>
@@ -285,9 +295,9 @@ export function EmployeeDetailDrawer({
               </div>
             </div>
 
-            {canManage && (
+            {canManage && (!isSuperAdminEmployee || isSuperAdmin) && (
               <div className={styles.drawerActions} data-testid="drawer-actions">
-                {onEditProfile && (
+                {onEditProfile && (!isSuperAdminEmployee || isSuperAdmin) && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -298,7 +308,7 @@ export function EmployeeDetailDrawer({
                   </Button>
                 )}
 
-                {employee.role === "EMPLOYEE" && onResetPassword && (
+                {employee.role === "EMPLOYEE" && onResetPassword && !isSuperAdminEmployee && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -309,7 +319,7 @@ export function EmployeeDetailDrawer({
                   </Button>
                 )}
 
-                {employee.role === "ADMIN" && isSuperAdmin && onSuperResetAdmin && (
+                {employee.role === "ADMIN" && isSuperAdmin && onSuperResetAdmin && !isSuperAdminEmployee && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -320,31 +330,33 @@ export function EmployeeDetailDrawer({
                   </Button>
                 )}
 
-                {employee.is_active && !employee.revoked_at ? (
-                  onRevokeAccess && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => onRevokeAccess(employee)}
-                      data-testid="drawer-revoke-btn"
-                    >
-                      Revoke Account
-                    </Button>
-                  )
-                ) : (
-                  onRestoreAccess && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onRestoreAccess(employee)}
-                      data-testid="drawer-restore-btn"
-                    >
-                      Restore Account
-                    </Button>
+                {!isSuperAdminEmployee && (
+                  employee.is_active && !employee.revoked_at ? (
+                    onRevokeAccess && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => onRevokeAccess(employee)}
+                        data-testid="drawer-revoke-btn"
+                      >
+                        Revoke Account
+                      </Button>
+                    )
+                  ) : (
+                    onRestoreAccess && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onRestoreAccess(employee)}
+                        data-testid="drawer-restore-btn"
+                      >
+                        Restore Account
+                      </Button>
+                    )
                   )
                 )}
 
-                {isSuperAdmin && onSuperClearLockout && (
+                {isSuperAdmin && onSuperClearLockout && !isSuperAdminEmployee && (
                   <Button
                     size="sm"
                     variant="secondary"

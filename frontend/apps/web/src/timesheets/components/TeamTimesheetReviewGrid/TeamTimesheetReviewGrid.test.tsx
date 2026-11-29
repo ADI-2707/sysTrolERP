@@ -360,4 +360,43 @@ describe("TeamTimesheetReviewGrid", () => {
 
     expect(screen.getByTestId("filter-status-select")).toBeDisabled();
   });
+
+  it("does not render review or override button for super administrator", () => {
+    const superTimesheets: TeamTimesheetItem[] = [
+      {
+        id: 999,
+        employee: {
+          id: 99,
+          code: "9999",
+          name: "Super Administrator",
+          designation: "Executive",
+          department: "Management",
+        },
+        week_start_date: "2026-11-23",
+        week_end_date: "2026-11-29",
+        status: "OPEN",
+        total_hours: "0.0h",
+        submitted_at: null,
+        approved_at: null,
+        approved_by_label: null,
+        returned_at: null,
+        returned_by_label: null,
+        return_reason: null,
+        can_approve: false,
+      },
+    ];
+
+    render(
+      <TeamTimesheetReviewGrid
+        timesheets={superTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        onOverride={vi.fn()}
+        isSuper={true}
+      />
+    );
+
+    expect(screen.queryByTestId("review-btn-999")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("override-btn-999")).not.toBeInTheDocument();
+  });
 });
