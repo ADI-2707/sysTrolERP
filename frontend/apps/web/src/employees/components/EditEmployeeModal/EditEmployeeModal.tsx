@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useMemo, type FormEvent } from "react";
 import { Modal, Button } from "@systrol/ui";
 import type { EmployeeDetailData, UpdateEmployeePayload } from "../../types";
 import styles from "./EditEmployeeModal.module.css";
@@ -23,6 +23,17 @@ export function EditEmployeeModal({
   const [phone, setPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = useMemo(() => {
+    if (!employee) return false;
+    return (
+      fullName !== (employee.full_name || "") ||
+      email !== (employee.email || "") ||
+      designation !== (employee.designation || "") ||
+      department !== (employee.department || "") ||
+      phone !== (employee.phone || "")
+    );
+  }, [employee, fullName, email, designation, department, phone]);
 
   useEffect(() => {
     if (isOpen && employee) {
@@ -178,6 +189,7 @@ export function EditEmployeeModal({
             type="submit"
             variant="primary"
             loading={isSubmitting}
+            disabled={!isDirty || !fullName.trim() || isSubmitting}
             data-testid="edit-emp-submit-btn"
           >
             Save Changes

@@ -122,6 +122,7 @@ export function ActionReasonModal({
             type="submit"
             variant={confirmVariant}
             loading={isSubmitting}
+            disabled={!reason.trim() || isSubmitting}
             data-testid="action-reason-confirm-btn"
           >
             {confirmLabel}

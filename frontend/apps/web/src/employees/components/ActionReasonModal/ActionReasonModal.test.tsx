@@ -42,6 +42,8 @@ describe("ActionReasonModal", () => {
       />
     );
 
+    expect(screen.getByTestId("action-reason-confirm-btn")).toBeDisabled();
+
     fireEvent.submit(screen.getByTestId("action-reason-form"));
 
     expect(mockOnSubmit).not.toHaveBeenCalled();

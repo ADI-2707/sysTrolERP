@@ -35,6 +35,8 @@ describe("ClearLockoutModal", () => {
       />
     );
 
+    expect(screen.getByTestId("clear-lockout-submit-btn")).toBeDisabled();
+
     fireEvent.submit(screen.getByTestId("clear-lockout-form"));
 
     expect(mockOnSubmit).not.toHaveBeenCalled();

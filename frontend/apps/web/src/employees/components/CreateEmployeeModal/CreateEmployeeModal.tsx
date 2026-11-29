@@ -282,6 +282,7 @@ export function CreateEmployeeModal({
             type="submit"
             variant="primary"
             loading={isSubmitting}
+            disabled={isSubmitting}
             className={shake ? styles.shakeBtn : ""}
             data-testid="create-emp-submit-btn"
           >

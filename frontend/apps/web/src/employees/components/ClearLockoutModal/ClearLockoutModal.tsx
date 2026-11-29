@@ -111,6 +111,7 @@ export function ClearLockoutModal({
             type="submit"
             variant="primary"
             loading={isSubmitting}
+            disabled={!identifier.trim() || isSubmitting}
             data-testid="clear-lockout-submit-btn"
           >
             Clear Lockout

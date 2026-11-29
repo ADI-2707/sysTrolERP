@@ -46,6 +46,7 @@ describe("EditEmployeeModal", () => {
     expect(screen.getByDisplayValue("Senior Engineer")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Electrical")).toBeInTheDocument();
     expect(screen.getByDisplayValue("9876543210")).toBeInTheDocument();
+    expect(screen.getByTestId("edit-emp-submit-btn")).toBeDisabled();
   });
 
   it("submits updated values successfully and closes modal", async () => {
@@ -109,6 +110,10 @@ describe("EditEmployeeModal", () => {
         onSubmit={mockOnSubmit}
       />
     );
+
+    fireEvent.change(screen.getByTestId("edit-emp-email-input"), {
+      target: { value: "existing@example.com" },
+    });
 
     fireEvent.click(screen.getByTestId("edit-emp-submit-btn"));
 
