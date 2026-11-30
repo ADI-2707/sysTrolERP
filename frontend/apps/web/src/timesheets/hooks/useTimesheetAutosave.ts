@@ -23,7 +23,17 @@ export function useTimesheetAutosave(
 
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const pendingRequestsRef = useRef<Map<string, AbortController>>(new Map());
-  const previousValuesRef = useRef<Map<string, { hours: string; note: string }>>(new Map());
+  const previousValuesRef = useRef<
+    Map<
+      string,
+      {
+        hours: string;
+        note: string;
+        start_time?: string | null;
+        end_time?: string | null;
+      }
+    >
+  >(new Map());
 
   useEffect(() => {
     setTimesheet(initialTimesheet);
@@ -93,7 +103,14 @@ export function useTimesheetAutosave(
   };
 
   const executeSave = useCallback(
-    async (projectId: number, date: string, hours: string, note?: string) => {
+    async (
+      projectId: number,
+      date: string,
+      hours: string,
+      note?: string,
+      startTime?: string | null,
+      endTime?: string | null
+    ) => {
       const cellKey = `${projectId}:${date}`;
 
       try {
@@ -102,6 +119,8 @@ export function useTimesheetAutosave(
           date,
           hours,
           note,
+          start_time: startTime,
+          end_time: endTime,
         });
 
         setCellStatuses((prev) => ({ ...prev, [cellKey]: "saved" }));
@@ -139,7 +158,13 @@ export function useTimesheetAutosave(
                   ...r,
                   entries: r.entries.map((e) => {
                     if (e.date !== date) return e;
-                    return { ...e, hours: prev.hours, note: prev.note };
+                    return {
+                      ...e,
+                      hours: prev.hours,
+                      note: prev.note,
+                      start_time: prev.start_time,
+                      end_time: prev.end_time,
+                    };
                   }),
                 };
               }),
@@ -156,7 +181,14 @@ export function useTimesheetAutosave(
   );
 
   const updateCell = useCallback(
-    (projectId: number, date: string, hours: string, note?: string) => {
+    (
+      projectId: number,
+      date: string,
+      hours: string,
+      note?: string,
+      startTime?: string | null,
+      endTime?: string | null
+    ) => {
       const cellKey = `${projectId}:${date}`;
 
       setTimesheet((current) => {
@@ -167,8 +199,15 @@ export function useTimesheetAutosave(
           previousValuesRef.current.set(cellKey, {
             hours: entry.hours,
             note: entry.note,
+            start_time: entry.start_time,
+            end_time: entry.end_time,
           });
         }
+
+        const effectiveStartTime =
+          startTime !== undefined ? startTime : (entry ? entry.start_time : null);
+        const effectiveEndTime =
+          endTime !== undefined ? endTime : (entry ? entry.end_time : null);
 
         const updated = {
           ...current,
@@ -182,6 +221,8 @@ export function useTimesheetAutosave(
                   ...e,
                   hours,
                   note: note !== undefined ? note : e.note,
+                  start_time: effectiveStartTime,
+                  end_time: effectiveEndTime,
                 };
               }),
             };
@@ -201,7 +242,17 @@ export function useTimesheetAutosave(
 
       const timer = setTimeout(() => {
         timersRef.current.delete(cellKey);
-        executeSave(projectId, date, hours, note);
+        setTimesheet((current) => {
+          const row = current.rows.find((r) => r.project.id === projectId);
+          const entry = row?.entries.find((e) => e.date === date);
+          const finalNote = note !== undefined ? note : (entry?.note ?? "");
+          const finalStart =
+            startTime !== undefined ? startTime : (entry?.start_time ?? null);
+          const finalEnd =
+            endTime !== undefined ? endTime : (entry?.end_time ?? null);
+          executeSave(projectId, date, hours, finalNote, finalStart, finalEnd);
+          return current;
+        });
       }, debounceMs);
 
       timersRef.current.set(cellKey, timer);
@@ -214,7 +265,27 @@ export function useTimesheetAutosave(
       const row = timesheet.rows.find((r) => r.project.id === projectId);
       const entry = row?.entries.find((e) => e.date === date);
       const currentHours = entry ? entry.hours : "0.00";
-      updateCell(projectId, date, currentHours, note);
+      const currentStart = entry ? entry.start_time : null;
+      const currentEnd = entry ? entry.end_time : null;
+      updateCell(projectId, date, currentHours, note, currentStart, currentEnd);
+    },
+    [timesheet.rows, updateCell]
+  );
+
+  const updateTiming = useCallback(
+    (
+      projectId: number,
+      date: string,
+      startTime: string | null,
+      endTime: string | null,
+      newHours?: string
+    ) => {
+      const row = timesheet.rows.find((r) => r.project.id === projectId);
+      const entry = row?.entries.find((e) => e.date === date);
+      const hoursToUse =
+        newHours !== undefined ? newHours : (entry ? entry.hours : "0.00");
+      const noteToUse = entry ? entry.note : "";
+      updateCell(projectId, date, hoursToUse, noteToUse, startTime, endTime);
     },
     [timesheet.rows, updateCell]
   );
@@ -224,6 +295,7 @@ export function useTimesheetAutosave(
     setTimesheet,
     updateCell,
     updateNote,
+    updateTiming,
     cellStatuses,
     globalStatus,
     errorMessage,

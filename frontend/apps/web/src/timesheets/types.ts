@@ -5,6 +5,8 @@ export interface TimesheetEntryData {
   date: string;
   hours: string;
   note: string;
+  start_time?: string | null;
+  end_time?: string | null;
   is_editable: boolean;
 }
 

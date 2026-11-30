@@ -12,6 +12,8 @@ export interface UpsertCellPayload {
   date: string;
   hours: string;
   note?: string;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 export async function fetchOwnTimesheet(weekDate?: string): Promise<TimesheetData> {
