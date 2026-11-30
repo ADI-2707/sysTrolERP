@@ -82,6 +82,8 @@ def upsert_timesheet_cell(
     cell_date: datetime.date,
     hours: Decimal,
     note: str = "",
+    start_time: datetime.time | None = None,
+    end_time: datetime.time | None = None,
     request=None,
 ) -> dict:
     if getattr(user, "role", None) == "SUPER":
@@ -139,14 +141,24 @@ def upsert_timesheet_cell(
 
         old_entry = TimesheetEntry.objects.filter(row=row, date=cell_date).first()
 
-        if hours == Decimal("0.00") and not note.strip():
+        if (
+            hours == Decimal("0.00")
+            and not note.strip()
+            and start_time is None
+            and end_time is None
+        ):
             if old_entry:
                 old_entry.delete()
         else:
             TimesheetEntry.objects.update_or_create(
                 row=row,
                 date=cell_date,
-                defaults={"hours": hours, "note": note},
+                defaults={
+                    "hours": hours,
+                    "note": note,
+                    "start_time": start_time,
+                    "end_time": end_time,
+                },
             )
 
         row_total = sum((e.hours for e in row.entries.all()), Decimal("0.00"))
@@ -166,6 +178,8 @@ def upsert_timesheet_cell(
             "date": cell_date.isoformat(),
             "hours": str(hours),
             "note": note,
+            "start_time": start_time.strftime("%H:%M") if start_time else None,
+            "end_time": end_time.strftime("%H:%M") if end_time else None,
             "row_id": row.id,
             "row_total": str(row_total),
             "day_total": str(day_total),
@@ -191,6 +205,8 @@ def bulk_upsert_timesheet_cells(
                 cell_date=cell_data["date"],
                 hours=cell_data["hours"],
                 note=cell_data.get("note", ""),
+                start_time=cell_data.get("start_time"),
+                end_time=cell_data.get("end_time"),
                 request=request,
             )
             updated_dates.add(cell_data["date"])
@@ -625,18 +641,30 @@ def override_timesheet_by_super(
 
                 hours = c["hours"]
                 note = c.get("note", "")
+                start_time = c.get("start_time")
+                end_time = c.get("end_time")
 
                 old_entry = TimesheetEntry.objects.filter(row=row, date=cell_date).first()
                 old_h = str(old_entry.hours) if old_entry else "0.00"
 
-                if hours == Decimal("0.00"):
+                if (
+                    hours == Decimal("0.00")
+                    and not note.strip()
+                    and start_time is None
+                    and end_time is None
+                ):
                     if old_entry:
                         old_entry.delete()
                 else:
                     TimesheetEntry.objects.update_or_create(
                         row=row,
                         date=cell_date,
-                        defaults={"hours": hours, "note": note},
+                        defaults={
+                            "hours": hours,
+                            "note": note,
+                            "start_time": start_time,
+                            "end_time": end_time,
+                        },
                     )
 
                 cell_changes.append(

@@ -142,6 +142,8 @@ class TimesheetEntry(TimestampedModel):
     )
     date = models.DateField(db_index=True)
     hours = models.DecimalField(max_digits=4, decimal_places=2)
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
     note = models.CharField(max_length=500, blank=True, default="")
 
     class Meta:

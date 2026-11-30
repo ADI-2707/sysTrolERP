@@ -177,3 +177,92 @@ def test_cell_upsert_lifecycle():
         )
         assert res_pre_creation.status_code == 400
         assert "prior to project creation date" in str(res_pre_creation.json())
+
+
+@pytest.mark.django_db
+def test_cell_upsert_with_optional_timing():
+    with time_machine.travel("2026-11-25 14:00:00+05:30"):
+        admin = User.objects.create_user(
+            employee_code="SYS-0010",
+            email="admin_timing@example.com",
+            full_name="Admin Timing",
+            role=UserRole.ADMIN,
+            password="ValidPassword123!",
+        )
+        emp = User.objects.create_user(
+            employee_code="SYS-0011",
+            email="emp_timing@example.com",
+            full_name="Emp Timing",
+            role=UserRole.EMPLOYEE,
+            password="ValidPassword123!",
+        )
+        project = create_project(
+            name="Timing Project",
+            creator=admin,
+            member_ids=[emp.id],
+        )
+        project.created_at = datetime.datetime(2026, 11, 23, 9, 0, 0, tzinfo=datetime.timezone.utc)
+        project.save(update_fields=["created_at"])
+
+        client = APIClient()
+        client.force_login(emp)
+
+        res = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project.id,
+                "date": "2026-11-23",
+                "hours": "10.00",
+                "note": "Onsite loop check",
+                "start_time": "08:30",
+                "end_time": "19:30",
+            },
+            format="json",
+        )
+        assert res.status_code == 200
+        assert res.json()["start_time"] == "08:30"
+        assert res.json()["end_time"] == "19:30"
+
+        entry = TimesheetEntry.objects.get(row__project=project, date="2026-11-23")
+        assert entry.start_time == datetime.time(8, 30)
+        assert entry.end_time == datetime.time(19, 30)
+        assert entry.hours == Decimal("10.00")
+
+        res_grid = client.get("/api/timesheets/me/?week=2026-11-23")
+        assert res_grid.status_code == 200
+        rows = res_grid.json()["rows"]
+        assert len(rows) == 1
+        mon_entry = next(e for e in rows[0]["entries"] if e["date"] == "2026-11-23")
+        assert mon_entry["start_time"] == "08:30"
+        assert mon_entry["end_time"] == "19:30"
+        assert mon_entry["note"] == "Onsite loop check"
+
+        res_keep = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project.id,
+                "date": "2026-11-23",
+                "hours": "0.00",
+                "note": "",
+                "start_time": "08:30",
+                "end_time": "19:30",
+            },
+            format="json",
+        )
+        assert res_keep.status_code == 200
+        assert TimesheetEntry.objects.filter(row__project=project, date="2026-11-23").exists()
+
+        res_del = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project.id,
+                "date": "2026-11-23",
+                "hours": "0.00",
+                "note": "",
+                "start_time": None,
+                "end_time": None,
+            },
+            format="json",
+        )
+        assert res_del.status_code == 200
+        assert not TimesheetEntry.objects.filter(row__project=project, date="2026-11-23").exists()

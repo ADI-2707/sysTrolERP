@@ -32,6 +32,8 @@ class CellUpsertSerializer(serializers.Serializer):
         max_value=Decimal("24.00"),
     )
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    start_time = serializers.TimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.TimeField(required=False, allow_null=True, default=None)
 
     def validate_hours(self, value):
         policy = TimesheetPolicy.get_current()
@@ -82,6 +84,8 @@ class SuperAdminOverrideCellSerializer(serializers.Serializer):
         max_value=Decimal("24.00"),
     )
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    start_time = serializers.TimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.TimeField(required=False, allow_null=True, default=None)
 
 
 class SuperAdminOverrideSerializer(serializers.Serializer):

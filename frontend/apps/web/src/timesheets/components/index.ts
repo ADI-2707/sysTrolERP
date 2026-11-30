@@ -1,6 +1,7 @@
 export * from "./AddProjectRowModal";
 export * from "./AdminTimesheetTabs";
 export * from "./CellNotePopover";
+export * from "./CellTimingPopover";
 export * from "./DashboardSummaryCards";
 export * from "./ReturnTimesheetModal";
 export * from "./SuperAdminOverrideModal";

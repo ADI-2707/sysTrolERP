@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type ChangeEvent, type KeyboardEvent } from "react";
 import { validateQuarterHours } from "../../utils/validation";
 import type { CellSaveStatus } from "../../hooks/useTimesheetAutosave";
+import { CellTimingPopover } from "../CellTimingPopover";
 import styles from "./TimesheetHoursCell.module.css";
 
 export interface TimesheetHoursCellProps {
@@ -9,7 +10,15 @@ export interface TimesheetHoursCellProps {
   step?: number;
   isEditable: boolean;
   status?: CellSaveStatus;
+  startTime?: string | null;
+  endTime?: string | null;
+  projectCode?: string;
   onChange: (newHours: string) => void;
+  onTimingChange?: (
+    startTime: string | null,
+    endTime: string | null,
+    newHours?: string
+  ) => void;
   "aria-label"?: string;
 }
 
@@ -19,7 +28,11 @@ export function TimesheetHoursCell({
   step = 0.25,
   isEditable,
   status,
+  startTime,
+  endTime,
+  projectCode,
   onChange,
+  onTimingChange,
   "aria-label": ariaLabel,
 }: TimesheetHoursCellProps) {
   const [val, setVal] = useState(value || "0.0");
@@ -88,7 +101,26 @@ export function TimesheetHoursCell({
 
   if (!isEditable) {
     return (
-      <div className={styles.cellReadonly} title={`Read-only: ${displayHours}h`}>
+      <div
+        className={styles.cellReadonly}
+        title={
+          startTime && endTime
+            ? `Read-only: ${displayHours}h (Shift: ${startTime} – ${endTime})`
+            : `Read-only: ${displayHours}h`
+        }
+      >
+        {onTimingChange && (
+          <CellTimingPopover
+            startTime={startTime}
+            endTime={endTime}
+            hours={val}
+            step={step}
+            isEditable={false}
+            projectCode={projectCode || ""}
+            date={date}
+            onSaveTiming={() => {}}
+          />
+        )}
         <span>{displayHours}</span>
       </div>
     );
@@ -106,6 +138,24 @@ export function TimesheetHoursCell({
         .join(" ")}
       onClick={handleStartEdit}
     >
+      {onTimingChange && !isEditing && (
+        <CellTimingPopover
+          startTime={startTime}
+          endTime={endTime}
+          hours={val}
+          step={step}
+          isEditable={isEditable}
+          projectCode={projectCode || ""}
+          date={date}
+          onSaveTiming={(newStart, newEnd, newHours) => {
+            if (newHours !== undefined) {
+              setVal(newHours);
+            }
+            onTimingChange(newStart, newEnd, newHours);
+          }}
+        />
+      )}
+
       {isEditing ? (
         <input
           ref={inputRef}

@@ -182,6 +182,7 @@ export function TimesheetsDashboardPage() {
   const {
     timesheet: activeTimesheet,
     updateCell,
+    updateTiming,
     cellStatuses,
     globalStatus,
   } = useTimesheetAutosave(ownTimesheet || dummyTimesheet);
@@ -288,6 +289,9 @@ export function TimesheetsDashboardPage() {
                   const entry = row?.entries.find((e) => e.date === date);
                   const currentHours = entry?.hours || "0.00";
                   updateCell(projectId, date, currentHours, note);
+                }}
+                onTimingChange={(projectId, date, startTime, endTime, newHours) => {
+                  updateTiming(projectId, date, startTime, endTime, newHours);
                 }}
                 onAddRow={handleAddRow}
                 onDeleteRow={handleDeleteRow}

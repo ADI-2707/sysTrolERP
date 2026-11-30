@@ -112,6 +112,12 @@ def get_own_timesheet(
                     "date": d.isoformat(),
                     "hours": str(hours_dec),
                     "note": entry.note if entry else "",
+                    "start_time": entry.start_time.strftime("%H:%M")
+                    if entry and entry.start_time
+                    else None,
+                    "end_time": entry.end_time.strftime("%H:%M")
+                    if entry and entry.end_time
+                    else None,
                     "is_editable": editable,
                 }
             )
@@ -257,6 +263,12 @@ def build_timesheet_detail_for_admin(
                     "date": d.isoformat(),
                     "hours": str(hours_dec),
                     "note": entry.note if entry else "",
+                    "start_time": entry.start_time.strftime("%H:%M")
+                    if entry and entry.start_time
+                    else None,
+                    "end_time": entry.end_time.strftime("%H:%M")
+                    if entry and entry.end_time
+                    else None,
                     "is_editable": editable,
                 }
             )
@@ -541,6 +553,10 @@ def get_site_diary_range_data(
         total_regular += reg
         total_overtime += ot
 
+        timing_entries = [e for e in day_entries if e.start_time and e.end_time]
+        st_val = timing_entries[0].start_time.strftime("%H:%M") if timing_entries else None
+        et_val = timing_entries[0].end_time.strftime("%H:%M") if timing_entries else None
+
         days_data.append(
             {
                 "date": current_date,
@@ -550,6 +566,8 @@ def get_site_diary_range_data(
                 "regular_hours": reg,
                 "overtime_hours": ot,
                 "note": day_notes,
+                "start_time": st_val,
+                "end_time": et_val,
             }
         )
 
