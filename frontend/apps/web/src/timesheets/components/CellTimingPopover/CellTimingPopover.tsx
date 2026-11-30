@@ -97,8 +97,8 @@ export function CellTimingPopover({
 
   return (
     <div
+      className={styles.popoverWrapper}
       onClick={(e) => e.stopPropagation()}
-      style={{ display: "inline-flex" }}
     >
       <Popover
         placement="bottom-start"

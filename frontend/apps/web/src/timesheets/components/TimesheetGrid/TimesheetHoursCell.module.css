@@ -49,6 +49,10 @@
 }
 
 .cellReadonly {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-width: 65px;
   max-width: 75px;

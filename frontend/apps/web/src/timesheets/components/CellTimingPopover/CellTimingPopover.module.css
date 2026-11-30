@@ -1,10 +1,15 @@
-.timingTrigger {
+.popoverWrapper {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  display: flex;
+  top: 3px;
+  left: 3px;
+  display: inline-flex;
+  z-index: 5;
+}
+
+.timingTrigger {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   background: none;
@@ -13,18 +18,19 @@
   padding: 0;
   border-radius: var(--radius-full, 9999px);
   color: var(--color-neutral-60-text-muted, #94a3b8);
-  opacity: 0;
-  transition: opacity 0.15s ease, color 0.15s ease;
-  z-index: 2;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
-.cellWrapper:hover .timingTrigger,
-.timingTrigger:focus-visible,
+.timingTrigger:hover,
+.timingTrigger:focus-visible {
+  opacity: 1;
+  color: var(--color-brand-30-primary, #2563eb);
+  transform: scale(1.15);
+}
+
 .hasActiveTiming {
   opacity: 1;
-}
-
-.hasActiveTiming {
   color: var(--color-brand-30-primary, #2563eb);
 }
 
