@@ -244,3 +244,63 @@ def test_site_diary_custom_range_zero_entries_for_assigned_project():
     )
     assert res_unassigned.status_code == 400
     assert "not assigned" in res_unassigned.json()["fields"]["project_id"][0]
+
+
+@pytest.mark.django_db
+def test_site_diary_export_with_timing_metadata():
+    import io
+
+    from openpyxl import load_workbook
+
+    emp = User.objects.create_user(
+        email="timing_export@example.com",
+        employee_code="SYS-0601",
+        full_name="Timing Exporter",
+        password="Password123!",
+        designation="Commissioning Lead",
+    )
+    project = Project.objects.create(
+        code="PRJ-TIMING-1",
+        name="Turbine Commissioning",
+        slug="prj-timing-1",
+        site_country="UAE",
+        site_city_or_plant="Dubai Industrial Park",
+    )
+
+    monday = datetime.date(2026, 11, 23)
+    timesheet = Timesheet.objects.create(
+        employee=emp,
+        week_start_date=monday,
+    )
+    row = TimesheetRow.objects.create(timesheet=timesheet, project=project)
+
+    TimesheetEntry.objects.create(
+        row=row,
+        date=monday,
+        hours=Decimal("11.00"),
+        start_time=datetime.time(8, 30),
+        end_time=datetime.time(19, 30),
+        note="Turbine alignment test",
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=emp)
+
+    url_pdf = f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}&format=pdf"
+    res_pdf = client.get(url_pdf)
+    assert res_pdf.status_code == 200
+    assert res_pdf.content.startswith(b"%PDF-")
+
+    url_excel = f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}&format=excel"
+    res_excel = client.get(url_excel)
+    assert res_excel.status_code == 200
+
+    wb = load_workbook(io.BytesIO(res_excel.content))
+    ws = wb.active
+    found_timing = False
+    for row_cells in ws.iter_rows(values_only=True):
+        for cell_val in row_cells:
+            if cell_val and "[08:30 - 19:30]" in str(cell_val):
+                found_timing = True
+                break
+    assert found_timing
