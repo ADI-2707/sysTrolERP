@@ -118,6 +118,8 @@ class OwnTimesheetCellView(APIView):
             cell_date=serializer.validated_data["date"],
             hours=serializer.validated_data["hours"],
             note=serializer.validated_data.get("note", ""),
+            start_time=serializer.validated_data.get("start_time"),
+            end_time=serializer.validated_data.get("end_time"),
             request=request,
         )
         return Response(result, status=status.HTTP_200_OK)
