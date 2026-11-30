@@ -114,14 +114,15 @@ export function useTimesheetAutosave(
       const cellKey = `${projectId}:${date}`;
 
       try {
-        await upsertCell({
+        const payload: UpsertCellPayload = {
           project_id: projectId,
           date,
           hours,
           note,
-          start_time: startTime,
-          end_time: endTime,
-        });
+        };
+        if (startTime !== undefined) payload.start_time = startTime;
+        if (endTime !== undefined) payload.end_time = endTime;
+        await upsertCell(payload);
 
         setCellStatuses((prev) => ({ ...prev, [cellKey]: "saved" }));
         setGlobalStatus("saved");
@@ -245,12 +246,12 @@ export function useTimesheetAutosave(
         setTimesheet((current) => {
           const row = current.rows.find((r) => r.project.id === projectId);
           const entry = row?.entries.find((e) => e.date === date);
-          const finalNote = note !== undefined ? note : (entry?.note ?? "");
+          const finalNote = note !== undefined ? note : entry?.note;
           const finalStart =
-            startTime !== undefined ? startTime : (entry?.start_time ?? null);
+            startTime !== undefined ? startTime : entry?.start_time;
           const finalEnd =
-            endTime !== undefined ? endTime : (entry?.end_time ?? null);
-          executeSave(projectId, date, hours, finalNote, finalStart, finalEnd);
+            endTime !== undefined ? endTime : entry?.end_time;
+          executeSave(projectId, date, hours, note, finalStart, finalEnd);
           return current;
         });
       }, debounceMs);

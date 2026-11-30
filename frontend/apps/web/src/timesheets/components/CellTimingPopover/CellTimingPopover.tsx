@@ -79,7 +79,6 @@ export function CellTimingPopover({
           : "Add timing duration"
       }
       data-testid={`timing-trigger-${projectCode}-${date}`}
-      onClick={(e) => e.stopPropagation()}
     >
       <svg
         className={styles.timingIconSvg}
