@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { TimesheetData } from "../types";
-import { upsertCell } from "../../api/timesheets";
+import { upsertCell, type UpsertCellPayload } from "../../api/timesheets";
 
 export type CellSaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -246,7 +246,6 @@ export function useTimesheetAutosave(
         setTimesheet((current) => {
           const row = current.rows.find((r) => r.project.id === projectId);
           const entry = row?.entries.find((e) => e.date === date);
-          const finalNote = note !== undefined ? note : entry?.note;
           const finalStart =
             startTime !== undefined ? startTime : entry?.start_time;
           const finalEnd =
