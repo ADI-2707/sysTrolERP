@@ -365,6 +365,15 @@ def generate_site_diary_pdf(
             notes_combined = d_item["note"] or (
                 "Site regular activities / standby" if day_hours > 0 else "-"
             )
+            st = d_item.get("start_time")
+            et = d_item.get("end_time")
+            if st and et:
+                timing_prefix = f"<b>[{st} – {et}]</b> "
+                notes_combined = (
+                    timing_prefix + notes_combined
+                    if notes_combined != "-"
+                    else f"<b>[{st} – {et}]</b>"
+                )
 
             table_data.append(
                 [
@@ -401,8 +410,17 @@ def generate_site_diary_pdf(
             notes_combined = " ".join(
                 [e.note.strip() for e in day_entries if e.note and e.note.strip()]
             )
+            timing_entries = [e for e in day_entries if e.start_time and e.end_time]
+            st = timing_entries[0].start_time.strftime("%H:%M") if timing_entries else None
+            et = timing_entries[0].end_time.strftime("%H:%M") if timing_entries else None
             if not notes_combined:
-                notes_combined = "Site regular activities / standby" if day_hours > 0 else "-"
+                notes_combined = (
+                    f"<b>[{st} – {et}]</b>"
+                    if st and et
+                    else ("Site regular activities / standby" if day_hours > 0 else "-")
+                )
+            elif st and et:
+                notes_combined = f"<b>[{st} – {et}]</b> {notes_combined}"
 
             table_data.append(
                 [
