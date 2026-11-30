@@ -14,6 +14,13 @@ export interface TimesheetGridProps {
   timesheet: TimesheetData;
   onCellChange?: (projectId: number, date: string, hours: string) => void;
   onNoteChange?: (projectId: number, date: string, note: string) => void;
+  onTimingChange?: (
+    projectId: number,
+    date: string,
+    startTime: string | null,
+    endTime: string | null,
+    newHours?: string
+  ) => void;
   onAddRow?: (projectId: number, description: string) => Promise<void> | void;
   onDeleteRow?: (rowId: number) => Promise<void> | void;
   onSubmitTimesheet?: () => Promise<void> | void;
@@ -37,6 +44,7 @@ export function TimesheetGrid({
   timesheet,
   onCellChange,
   onNoteChange,
+  onTimingChange,
   onAddRow,
   onDeleteRow,
   onSubmitTimesheet,
@@ -409,7 +417,16 @@ export function TimesheetGrid({
                               step={step}
                               isEditable={isEditable}
                               status={cellStatus}
+                              startTime={entry?.start_time}
+                              endTime={entry?.end_time}
+                              projectCode={row.project.code}
                               onChange={(newHours) => onCellChange?.(row.project.id, dayDate, newHours)}
+                              onTimingChange={
+                                onTimingChange
+                                  ? (st, et, nh) =>
+                                      onTimingChange(row.project.id, dayDate, st, et, nh)
+                                  : undefined
+                              }
                               aria-label={`Hours for ${row.project.code} on ${dayDate}`}
                             />
                           </div>
