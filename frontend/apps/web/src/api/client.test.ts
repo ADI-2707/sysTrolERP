@@ -154,4 +154,19 @@ describe("ApiClient", () => {
     const result = await apiClient.delete("/api/projects/1/");
     expect(result).toBeUndefined();
   });
+
+  it("parses Retry-After header into retryAfterSeconds on 429 response", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      headers: new Headers({ "Retry-After": "120" }),
+      json: async () => ({ code: "account_locked", message: "Locked." }),
+    });
+
+    await expect(apiClient.post("/api/auth/login/", {})).rejects.toMatchObject({
+      status: 429,
+      code: "account_locked",
+      retryAfterSeconds: 120,
+    });
+  });
 });

@@ -8,13 +8,15 @@ export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fields: Record<string, string[]>;
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, envelope: ApiErrorEnvelope) {
+  constructor(status: number, envelope: ApiErrorEnvelope, retryAfterSeconds?: number) {
     super(envelope.message || "An API error occurred");
     this.name = "ApiClientError";
     this.status = status;
     this.code = envelope.code || "unknown_error";
     this.fields = envelope.fields || {};
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

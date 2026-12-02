@@ -60,6 +60,21 @@ class ApiClient {
     return this.getCookie("csrftoken");
   }
 
+  private parseRetryAfter(response: Response): number | undefined {
+    const raw = response.headers?.get("Retry-After");
+    if (!raw) return undefined;
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+    const dateMs = Date.parse(raw);
+    if (Number.isFinite(dateMs)) {
+      const diffSec = Math.ceil((dateMs - Date.now()) / 1000);
+      return diffSec > 0 ? diffSec : undefined;
+    }
+    return undefined;
+  }
+
   private buildUrl(path: string, params?: RequestOptions["params"]): string {
     if (!params) return path;
     const query = new URLSearchParams();
@@ -130,7 +145,7 @@ class ApiClient {
           message: response.statusText || "Request failed",
         };
       }
-      throw new ApiClientError(response.status, envelope);
+      throw new ApiClientError(response.status, envelope, this.parseRetryAfter(response));
     }
 
     if (response.status === 204) {
@@ -176,7 +191,7 @@ class ApiClient {
           fields: {},
         };
       }
-      throw new ApiClientError(response.status, envelope);
+      throw new ApiClientError(response.status, envelope, this.parseRetryAfter(response));
     }
 
     let filename = "download";
