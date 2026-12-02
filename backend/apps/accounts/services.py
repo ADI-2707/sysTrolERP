@@ -7,23 +7,43 @@ from django.db import OperationalError, models, transaction
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
 
-from apps.accounts.models import EmployeeCodeSequence, LoginAttempt, User
+from apps.accounts.models import EmployeeCodeSequence, LoginAttempt, User, UserSession
 
 
-def terminate_user_sessions(user: User):
-    user_id_str = str(user.id)
+def register_user_session(
+    user: User,
+    session_key: str | None,
+    ip_address: str | None = None,
+    user_agent: str = "",
+) -> UserSession | None:
+    if not session_key:
+        return None
     now = timezone.now()
-    active_sessions = Session.objects.filter(expire_date__gte=now)
-    sessions_to_delete = []
-    for session in active_sessions:
-        try:
-            data = session.get_decoded()
-            if data.get("_auth_user_id") == user_id_str:
-                sessions_to_delete.append(session.session_key)
-        except Exception:
-            continue
-    if sessions_to_delete:
-        Session.objects.filter(session_key__in=sessions_to_delete).delete()
+    session_obj, _ = UserSession.objects.update_or_create(
+        session_key=session_key,
+        defaults={
+            "user": user,
+            "ip_address": ip_address,
+            "user_agent": (user_agent or "")[:512],
+            "last_activity_at": now,
+        },
+    )
+    return session_obj
+
+
+def remove_user_session(session_key: str | None):
+    if session_key:
+        UserSession.objects.filter(session_key=session_key).delete()
+
+
+def terminate_user_sessions(user: User, exclude_session_key: str | None = None):
+    qs = UserSession.objects.filter(user=user)
+    if exclude_session_key:
+        qs = qs.exclude(session_key=exclude_session_key)
+    session_keys = list(qs.values_list("session_key", flat=True))
+    if session_keys:
+        Session.objects.filter(session_key__in=session_keys).delete()
+        qs.delete()
 
 
 def revoke_user(user: User, revoked_by: User | None = None, reason: str = ""):

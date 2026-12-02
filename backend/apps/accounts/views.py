@@ -17,6 +17,8 @@ from apps.accounts.services import (
     evaluate_login_security,
     get_device_id_from_request,
     record_login_attempt,
+    register_user_session,
+    remove_user_session,
 )
 from apps.audit import services as audit_services
 
@@ -174,6 +176,13 @@ class LoginView(APIView):
 
         login(request, principal)
         request.session.modified = True
+        request.session.save()
+        register_user_session(
+            principal,
+            request.session.session_key,
+            ip_address=ip_address,
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
         data = UserMeSerializer(principal).data
         resp = Response(data, status=status.HTTP_200_OK)
         resp.set_cookie(
@@ -199,9 +208,11 @@ class LogoutView(APIView):
             summary=f"User {request.user} logged out.",
             request=request,
         )
+        session_key = getattr(getattr(request, "session", None), "session_key", None)
         logout(request)
         if hasattr(request, "session"):
             request.session.flush()
+        remove_user_session(session_key)
         return Response({"message": "Successfully logged out."}, status=status.HTTP_200_OK)
 
 
