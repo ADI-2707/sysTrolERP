@@ -71,18 +71,50 @@ describe("Layout components", () => {
     expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeInTheDocument();
   });
 
-  it("catches errors with ErrorBoundary and shows recovery UI", () => {
+  it("catches errors with ErrorBoundary and supports Try Again, resetKey, and chunk errors", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onReset = vi.fn();
 
-    render(
-      <ErrorBoundary>
-        <ProblematicComponent />
+    function ConditionalCrash({ shouldThrow }: { shouldThrow: boolean }) {
+      if (shouldThrow) {
+        throw new Error("Failed to fetch dynamically imported module: /chunk.js");
+      }
+      return <div>Recovered Content</div>;
+    }
+
+    const { rerender } = render(
+      <ErrorBoundary resetKey="route-a" onReset={onReset}>
+        <ConditionalCrash shouldThrow={true} />
       </ErrorBoundary>
     );
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.getByText("Unable to load this page")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try Again" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload Application" })).toBeInTheDocument();
+
+    rerender(
+      <ErrorBoundary resetKey="route-a" onReset={onReset}>
+        <ConditionalCrash shouldThrow={false} />
+      </ErrorBoundary>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Recovered Content")).toBeInTheDocument();
+
+    rerender(
+      <ErrorBoundary resetKey="route-a" onReset={onReset}>
+        <ProblematicComponent />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+
+    rerender(
+      <ErrorBoundary resetKey="route-b" onReset={onReset}>
+        <ConditionalCrash shouldThrow={false} />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText("Recovered Content")).toBeInTheDocument();
 
     consoleError.mockRestore();
   });
