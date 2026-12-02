@@ -49,9 +49,35 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    loadUnreadCount();
-    const interval = setInterval(loadUnreadCount, 30000);
-    return () => clearInterval(interval);
+    const isTabVisible = () =>
+      typeof document === "undefined" || document.visibilityState !== "hidden";
+
+    if (isTabVisible()) {
+      loadUnreadCount();
+    }
+
+    const interval = setInterval(() => {
+      if (isTabVisible()) {
+        loadUnreadCount();
+      }
+    }, 30000);
+
+    const handleVisibilityChange = () => {
+      if (isTabVisible()) {
+        loadUnreadCount();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
   }, [loadUnreadCount]);
 
   useEffect(() => {
