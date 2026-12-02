@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as authModule from "../auth";
 import type { CurrentUser } from "../auth";
 import { RequireAnonymous, RequireAuth, RequireRole } from "./guards";
@@ -8,6 +8,10 @@ import { ForbiddenPage } from "../pages/ForbiddenPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 
 describe("Route Guards and Error Pages", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    authModule.setSessionHint(false);
+  });
   const mockAuth = (overrides: Partial<authModule.AuthContextValue>) => {
     vi.spyOn(authModule, "useAuth").mockReturnValue({
       user: null,
@@ -187,5 +191,57 @@ describe("Route Guards and Error Pages", () => {
 
     expect(screen.getByText("403 - Access Forbidden")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeInTheDocument();
+  });
+
+  it("renders login immediately without spinner when no session hint is present", () => {
+    mockAuth({ isAuthenticated: false, isLoading: true });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route element={<RequireAnonymous />}>
+            <Route path="/login" element={<div>Login Form</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("Login Form")).toBeInTheDocument();
+    expect(screen.queryByTestId("auth-loading")).not.toBeInTheDocument();
+  });
+
+  it("redirects root / to /login immediately while loading when no session hint exists", () => {
+    mockAuth({ isAuthenticated: false, isLoading: true });
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<RequireAuth />}>
+            <Route path="/" element={<div>Root Redirect</div>} />
+          </Route>
+          <Route path="/login" element={<div>Login Form</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("Login Form")).toBeInTheDocument();
+  });
+
+  it("shows loading spinner on /login while checking auth when session hint exists", () => {
+    authModule.setSessionHint(true);
+    mockAuth({ isAuthenticated: false, isLoading: true });
+
+    render(
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route element={<RequireAnonymous />}>
+            <Route path="/login" element={<div>Login Form</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("auth-loading")).toBeInTheDocument();
+    expect(screen.queryByText("Login Form")).not.toBeInTheDocument();
   });
 });
