@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { RequestOptions } from "./types";
 
 export interface HealthCheckData {
   status: string;
@@ -20,10 +21,12 @@ export interface TelemetrySummaryData {
   "7d": WindowTelemetryMetrics;
 }
 
-export async function fetchHealthCheck(): Promise<HealthCheckData> {
-  return apiClient.get<HealthCheckData>("/api/health/");
+export async function fetchHealthCheck(options?: RequestOptions): Promise<HealthCheckData> {
+  return apiClient.get<HealthCheckData>("/api/health/", options);
 }
 
-export async function fetchTelemetrySummary(): Promise<TelemetrySummaryData> {
-  return apiClient.get<TelemetrySummaryData>("/api/telemetry/summary/");
+export async function fetchTelemetrySummary(
+  options?: RequestOptions
+): Promise<TelemetrySummaryData> {
+  return apiClient.get<TelemetrySummaryData>("/api/telemetry/summary/", options);
 }

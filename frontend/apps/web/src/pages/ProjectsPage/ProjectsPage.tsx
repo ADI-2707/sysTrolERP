@@ -177,7 +177,7 @@ export function ProjectsPage() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={loadProjects}
+                onClick={() => void loadProjects()}
                 data-testid="projects-retry-btn"
               >
                 Retry

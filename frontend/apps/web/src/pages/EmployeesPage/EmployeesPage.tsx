@@ -472,7 +472,7 @@ export function EmployeesPage() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={loadEmployees}
+            onClick={() => void loadEmployees()}
             data-testid="employees-retry-btn"
           >
             Retry

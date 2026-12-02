@@ -137,7 +137,7 @@ export function TimesheetsDashboardPage() {
 
         if (isSuper) {
           const [hData, tData] = await Promise.all([
-            fetchHealthCheck(),
+            fetchHealthCheck(reqOptions),
             fetchTelemetrySummary(reqOptions),
           ]);
           setHealthData(hData);
