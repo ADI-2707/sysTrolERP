@@ -57,13 +57,11 @@ export async function createProject(
   return apiClient.post<ProjectListItem>("/api/projects/", payload);
 }
 
-export async function fetchActiveEmployees(): Promise<PaginatedResponse<EmployeeSummary>> {
-  return apiClient.get<PaginatedResponse<EmployeeSummary>>("/api/employees/?is_active=true");
-}
-
 export interface AssignmentMatrixParams {
   page?: number;
   page_size?: number;
+  project_page?: number;
+  project_page_size?: number;
   employee_search?: string;
   project_search?: string;
 }
@@ -86,6 +84,8 @@ export async function fetchAssignmentMatrix(
   const queryParams = new URLSearchParams();
   if (params?.page) queryParams.set("page", String(params.page));
   if (params?.page_size) queryParams.set("page_size", String(params.page_size));
+  if (params?.project_page) queryParams.set("project_page", String(params.project_page));
+  if (params?.project_page_size) queryParams.set("project_page_size", String(params.project_page_size));
   if (params?.employee_search) queryParams.set("employee_search", params.employee_search);
   if (params?.project_search) queryParams.set("project_search", params.project_search);
   const query = queryParams.toString() ? `?${queryParams.toString()}` : "";

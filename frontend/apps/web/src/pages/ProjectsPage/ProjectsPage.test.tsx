@@ -23,7 +23,6 @@ vi.mock("../../auth", () => ({
 vi.mock("../../api/projects", () => ({
   fetchProjects: vi.fn(),
   createProject: vi.fn(),
-  fetchActiveEmployees: vi.fn(),
   fetchAssignmentMatrix: vi.fn(),
   addProjectMember: vi.fn(),
   removeProjectMember: vi.fn(),
@@ -405,12 +404,6 @@ describe("ProjectsPage", () => {
       next: null,
       previous: null,
       results: [mockProjects[0]],
-    });
-    vi.mocked(projectsApi.fetchActiveEmployees).mockResolvedValue({
-      count: 0,
-      next: null,
-      previous: null,
-      results: [],
     });
     vi.mocked(projectsApi.createProject).mockResolvedValue(mockProjects[0]);
 

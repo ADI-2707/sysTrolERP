@@ -29,6 +29,8 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
   const debouncedProjectSearch = useDebouncedValue(projectSearch, 300);
   const [employeePage, setEmployeePage] = useState<number>(1);
   const employeePageSize = 25;
+  const [projectPage, setProjectPage] = useState<number>(1);
+  const projectPageSize = 25;
   const [togglingKeys, setTogglingKeys] = useState<Set<string>>(new Set());
 
   const loadMatrix = useCallback(
@@ -40,6 +42,8 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
           {
             page: pageToLoad,
             page_size: employeePageSize,
+            project_page: projectPage,
+            project_page_size: projectPageSize,
             employee_search: debouncedEmployeeSearch.trim() || undefined,
             project_search: debouncedProjectSearch.trim() || undefined,
           },
@@ -55,28 +59,28 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
         }
       }
     },
-    [employeePage, employeePageSize, debouncedEmployeeSearch, debouncedProjectSearch]
+    [employeePage, employeePageSize, projectPage, projectPageSize, debouncedEmployeeSearch, debouncedProjectSearch]
   );
 
   const prevEmployeeSearchRef = useRef(debouncedEmployeeSearch);
   const prevProjectSearchRef = useRef(debouncedProjectSearch);
 
   useEffect(() => {
-    if (
-      prevEmployeeSearchRef.current !== debouncedEmployeeSearch ||
-      prevProjectSearchRef.current !== debouncedProjectSearch
-    ) {
+    const empChanged = prevEmployeeSearchRef.current !== debouncedEmployeeSearch;
+    const projChanged = prevProjectSearchRef.current !== debouncedProjectSearch;
+    if (empChanged || projChanged) {
       prevEmployeeSearchRef.current = debouncedEmployeeSearch;
       prevProjectSearchRef.current = debouncedProjectSearch;
-      if (employeePage !== 1) {
-        setEmployeePage(1);
+      if ((empChanged && employeePage !== 1) || (projChanged && projectPage !== 1)) {
+        if (empChanged && employeePage !== 1) setEmployeePage(1);
+        if (projChanged && projectPage !== 1) setProjectPage(1);
         return;
       }
     }
     const controller = new AbortController();
     void loadMatrix(employeePage, controller.signal);
     return () => controller.abort();
-  }, [loadMatrix, employeePage, debouncedEmployeeSearch, debouncedProjectSearch]);
+  }, [loadMatrix, employeePage, projectPage, debouncedEmployeeSearch, debouncedProjectSearch]);
 
   const handleEmployeeSearchChange = (val: string) => {
     setEmployeeSearch(val);
@@ -326,6 +330,20 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
             pageSize={employeePageSize}
             total={data.total_employees}
             onChange={setEmployeePage}
+          />
+        </div>
+      )}
+
+      {data.total_projects !== undefined && data.total_projects > projectPageSize && (
+        <div className={styles.paginationFooter} data-testid="matrix-project-pagination">
+          <span className={styles.paginationMeta} data-testid="matrix-project-pagination-meta">
+            Showing projects {(projectPage - 1) * projectPageSize + 1}–{Math.min(projectPage * projectPageSize, data.total_projects)} of {data.total_projects}
+          </span>
+          <Pagination
+            page={projectPage}
+            pageSize={projectPageSize}
+            total={data.total_projects}
+            onChange={setProjectPage}
           />
         </div>
       )}

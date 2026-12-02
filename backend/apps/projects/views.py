@@ -231,9 +231,23 @@ class ProjectMatrixView(APIView):
         except (ValueError, TypeError):
             page_size = 50
 
+        try:
+            project_page = max(int(request.query_params.get("project_page", 1)), 1)
+        except (ValueError, TypeError):
+            project_page = 1
+
+        try:
+            project_page_size = min(
+                max(int(request.query_params.get("project_page_size", 25)), 1), 50
+            )
+        except (ValueError, TypeError):
+            project_page_size = 25
+
         matrix_data = get_assignment_matrix(
             page=page,
             page_size=page_size,
+            project_page=project_page,
+            project_page_size=project_page_size,
             employee_search=request.query_params.get("employee_search", ""),
             project_search=request.query_params.get("project_search", ""),
         )

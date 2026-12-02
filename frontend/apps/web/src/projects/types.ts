@@ -103,4 +103,8 @@ export interface AssignmentMatrixData {
   page?: number;
   page_size?: number;
   total_pages?: number;
+  total_projects?: number;
+  project_page?: number;
+  project_page_size?: number;
+  project_total_pages?: number;
 }

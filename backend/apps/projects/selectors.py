@@ -98,6 +98,8 @@ def get_assignment_matrix(
     *,
     page: int = 1,
     page_size: int = 50,
+    project_page: int = 1,
+    project_page_size: int = 25,
     employee_search: str = "",
     project_search: str = "",
 ) -> dict:
@@ -119,7 +121,12 @@ def get_assignment_matrix(
     if project_search:
         ps = project_search.strip()
         proj_qs = proj_qs.filter(Q(name__icontains=ps) | Q(code__icontains=ps))
-    projects = list(proj_qs.order_by("code"))
+    proj_qs = proj_qs.order_by("code")
+
+    total_projects = proj_qs.count()
+    project_total_pages = math.ceil(total_projects / project_page_size) if total_projects else 0
+    proj_offset = (project_page - 1) * project_page_size
+    projects = list(proj_qs[proj_offset : proj_offset + project_page_size])
     proj_ids = [p.id for p in projects]
 
     assignments = ProjectAssignment.objects.filter(
@@ -150,4 +157,8 @@ def get_assignment_matrix(
         "page": page,
         "page_size": page_size,
         "total_pages": total_pages,
+        "total_projects": total_projects,
+        "project_page": project_page,
+        "project_page_size": project_page_size,
+        "project_total_pages": project_total_pages,
     }
