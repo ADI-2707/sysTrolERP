@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
+import { ApiClientError } from "../../../api";
 import { AddProjectRowModal } from "./AddProjectRowModal";
 import type { ProjectSummary } from "../../types";
 
@@ -132,5 +133,37 @@ describe("AddProjectRowModal", () => {
 
     fireEvent.click(screen.getByText("Cancel"));
     expect(handleClose).toHaveBeenCalled();
+  });
+
+  it("displays conflict or validation message when onAddRow rejects", async () => {
+    const handleAddRow = vi.fn().mockRejectedValueOnce(
+      new ApiClientError(409, {
+        code: "conflict",
+        message: "Row already exists for this project and week.",
+        fields: {},
+      })
+    );
+    const handleClose = vi.fn();
+
+    render(
+      <AddProjectRowModal
+        isOpen={true}
+        onClose={handleClose}
+        onAddRow={handleAddRow}
+        assignedProjects={mockAssignedProjects}
+        existingProjectIds={[]}
+      />
+    );
+
+    fireEvent.focus(screen.getByTestId("project-combobox-input"));
+    fireEvent.click(screen.getByTestId("project-option-2"));
+    fireEvent.click(screen.getByTestId("add-row-submit-button"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Row already exists for this project and week."
+      );
+    });
+    expect(handleClose).not.toHaveBeenCalled();
   });
 });

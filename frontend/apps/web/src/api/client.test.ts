@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { apiClient } from "./client";
-import { ApiClientError, getErrorMessage } from "./types";
+import { ApiClientError, getErrorMessage, parseFormError } from "./types";
 
 describe("ApiClient", () => {
   const originalFetch = global.fetch;
@@ -244,5 +244,43 @@ describe("ApiClient", () => {
       message: "User account has been revoked.",
     });
     unsubscribe();
+  });
+
+  it("parses 429 cooldown, field errors, and non_field_errors in parseFormError", () => {
+    const throttled = new ApiClientError(
+      429,
+      { code: "throttled", message: "Too many attempts." },
+      45
+    );
+    expect(parseFormError(throttled, ["new_password"], "Fallback")).toEqual({
+      generalError: "Too many attempts.",
+      fieldErrors: {},
+      retryAfterSeconds: 45,
+    });
+
+    const knownFieldErr = new ApiClientError(400, {
+      code: "validation_error",
+      message: "Validation failed.",
+      fields: { new_password: ["Password is too common."] },
+    });
+    expect(parseFormError(knownFieldErr, ["new_password"], "Fallback")).toEqual({
+      fieldErrors: { new_password: ["Password is too common."] },
+      generalError: null,
+    });
+
+    const nonFieldErr = new ApiClientError(400, {
+      code: "validation_error",
+      message: "Validation failed.",
+      fields: { non_field_errors: ["New password cannot reuse recent passwords."] },
+    });
+    expect(parseFormError(nonFieldErr, ["new_password"], "Fallback")).toEqual({
+      fieldErrors: { non_field_errors: ["New password cannot reuse recent passwords."] },
+      generalError: "New password cannot reuse recent passwords.",
+    });
+
+    expect(parseFormError(new Error("Offline"), ["new_password"], "Fallback")).toEqual({
+      fieldErrors: {},
+      generalError: "Offline",
+    });
   });
 });

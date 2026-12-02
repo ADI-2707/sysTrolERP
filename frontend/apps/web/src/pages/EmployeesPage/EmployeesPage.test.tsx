@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@systrol/ui";
 import { EmployeesPage } from "./EmployeesPage";
+import { ApiClientError } from "../../api";
 import * as employeesApi from "../../api/employees";
 import * as authModule from "../../auth";
 import type { EmployeeListItem } from "../../employees/types";
@@ -315,6 +316,24 @@ describe("EmployeesPage", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("employee-code-1")).toBeInTheDocument();
+    });
+  });
+
+  it("surfaces unwrapped field error when fetchEmployees fails with Validation failed", async () => {
+    vi.mocked(employeesApi.fetchEmployees).mockRejectedValueOnce(
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "Validation failed.",
+        fields: { role: ["Invalid role filter parameter."] },
+      })
+    );
+
+    renderEmployeesPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("employees-error")).toHaveTextContent(
+        "Invalid role filter parameter."
+      );
     });
   });
 });
