@@ -6,7 +6,12 @@ from apps.telemetry.models import RequestLog
 
 class RequestLoggingMiddleware:
     EXCLUDED_PREFIXES = ("/static/", "/media/", "/favicon")
-    EXCLUDED_EXACT = ("/api/health", "/api/health/")
+    EXCLUDED_EXACT = (
+        "/api/health",
+        "/api/health/",
+        "/api/notifications/unread-count",
+        "/api/notifications/unread-count/",
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
