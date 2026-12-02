@@ -43,6 +43,7 @@ MIDDLEWARE = [
     "apps.telemetry.middleware.RequestLoggingMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -83,7 +84,11 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {"default": env.db("DATABASE_URL")}
+_default_db = env.db("DATABASE_URL")
+if _default_db.get("ENGINE") != "django.db.backends.sqlite3":
+    _default_db["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=120)
+    _default_db["CONN_HEALTH_CHECKS"] = True
+DATABASES = {"default": _default_db}
 
 CACHES = {
     "default": {

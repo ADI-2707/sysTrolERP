@@ -38,3 +38,5 @@ def test_prod_settings_security_configuration():
     assert prod.SESSION_COOKIE_AGE == 86400
     assert prod.SESSION_SAVE_EVERY_REQUEST is False
     assert prod.TRUSTED_PROXY_COUNT >= 1
+    assert "django.middleware.gzip.GZipMiddleware" in prod.MIDDLEWARE
+    assert "apps.accounts.middleware.SessionTimeoutMiddleware" in prod.MIDDLEWARE
