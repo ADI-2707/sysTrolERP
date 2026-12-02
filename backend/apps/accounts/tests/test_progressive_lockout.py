@@ -1,4 +1,7 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
+import time_machine
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -215,17 +218,21 @@ def test_distributed_account_lockout_and_xff_rightmost_proxy_parsing():
     assert eval_after_clear["action"] == "allow"
 
     client = APIClient()
-    for i in range(25):
-        client.post(
-            reverse("auth_login"),
-            {"identifier": f"nobody_{i}@example.com", "password": "BadPassword!"},
-            HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 203.0.113.77",
-            format="json",
-        )
+    start = datetime(2026, 12, 1, 10, 0, 0, tzinfo=timezone.utc)
+    with time_machine.travel(start) as traveller:
+        for i in range(25):
+            if i > 0 and i % 8 == 0:
+                traveller.move_to(start + timedelta(minutes=(i // 8) * 2))
+            client.post(
+                reverse("auth_login"),
+                {"identifier": f"nobody_{i}@example.com", "password": "BadPassword!"},
+                HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 203.0.113.77",
+                format="json",
+            )
 
-    eval_xff = evaluate_login_security("other@example.com", "203.0.113.77", device_id="new_dev")
-    assert eval_xff["action"] == "lockout"
-    assert eval_xff["reason"] == "IP_SPRAY_DETECTED"
+        eval_xff = evaluate_login_security("other@example.com", "203.0.113.77", device_id="new_dev")
+        assert eval_xff["action"] == "lockout"
+        assert eval_xff["reason"] == "IP_SPRAY_DETECTED"
 
 
 @pytest.mark.django_db

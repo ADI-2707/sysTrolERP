@@ -9,6 +9,7 @@ from apps.accounts.permissions import IsAdminOrSuper
 from apps.audit.pagination import AuditCursorPagination
 from apps.audit.selectors import query_audit_logs
 from apps.audit.serializers import AuditLogSerializer
+from apps.core.throttling import DatabaseScopedRateThrottle
 
 
 class EchoWriter:
@@ -82,6 +83,8 @@ class AuditLogListView(APIView):
 
 class AuditLogExportView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "export"
 
     def get(self, request):
         qs = query_audit_logs(

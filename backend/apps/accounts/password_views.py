@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.services import terminate_user_sessions
+from apps.core.throttling import DatabaseScopedRateThrottle
 
 
 class PasswordChangeSerializer(serializers.Serializer):
@@ -22,6 +23,8 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 class PasswordChangeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "password_change"
 
     def post(self, request):
         serializer = PasswordChangeSerializer(data=request.data)

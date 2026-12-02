@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
 from apps.core.pagination import StandardPageNumberPagination
+from apps.core.throttling import DatabaseScopedRateThrottle
 from apps.core.timezone import company_today
 from apps.projects.models import Project, ProjectAssignment
 from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetRow, TimesheetWeekStatus
@@ -294,6 +295,8 @@ class SuperAdminTimesheetOverrideView(APIView):
 
 class SiteDiaryExportView(APIView):
     permission_classes = [IsAuthenticatedPrincipal]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "export"
 
     def perform_content_negotiation(self, request, force=False):
         renderers = self.get_renderers()
