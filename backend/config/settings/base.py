@@ -9,11 +9,6 @@ env = environ.Env(
     SECRET_KEY=(str, "django-insecure-systrol-erp-default-key-change-in-production"),
     DATABASE_URL=(str, f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
     COMPANY_TIMEZONE=(str, "Asia/Kolkata"),
-    SUPER_ADMIN_USERNAME=(str, "9999"),
-    SUPER_ADMIN_PASSWORD_HASH=(
-        str,
-        "argon2$argon2id$v=19$m=102400,t=2,p=8$WkllcHJ0eXJTRDdvcGtPY0FHWmY4dQ$grNiQGj6X77dIuMVRrrWPiNz5ijZiktN1dxApY9I0TM",
-    ),
 )
 
 env_file = BASE_DIR.parent / ".env"
@@ -148,6 +143,7 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
+    "NUM_PROXIES": env.int("DRF_NUM_PROXIES", default=1),
 }
 
 SPECTACULAR_SETTINGS = {
@@ -165,8 +161,13 @@ LOG_RETENTION_DAYS = {
 }
 
 COMPANY_TIMEZONE = env("COMPANY_TIMEZONE")
-SUPER_ADMIN_USERNAME = env("SUPER_ADMIN_USERNAME")
-SUPER_ADMIN_PASSWORD_HASH = env("SUPER_ADMIN_PASSWORD_HASH")
+
+SESSION_IDLE_TIMEOUT_SECONDS = env.int("SESSION_IDLE_TIMEOUT_SECONDS", default=3600)
+SESSION_ABSOLUTE_TIMEOUT_SECONDS = env.int("SESSION_ABSOLUTE_TIMEOUT_SECONDS", default=86400)
+SESSION_COOKIE_AGE = SESSION_ABSOLUTE_TIMEOUT_SECONDS
+SESSION_SAVE_EVERY_REQUEST = False
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 
 TRUSTED_NETWORKS = env.list("TRUSTED_NETWORKS", default=["127.0.0.1", "::1"])
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=1)
 AGGREGATE_IP_LOCKOUT_THRESHOLD = env.int("AGGREGATE_IP_LOCKOUT_THRESHOLD", default=25)

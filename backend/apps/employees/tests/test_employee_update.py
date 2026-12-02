@@ -119,3 +119,31 @@ def test_super_admin_profile_cannot_be_updated_by_subordinates():
     assert resp_own.status_code == 200
     super_admin.refresh_from_db()
     assert super_admin.phone == "+919876543210"
+
+
+@pytest.mark.django_db
+def test_update_employee_from_null_email_to_valid_email():
+    admin = User.objects.create_user(
+        email="admin.up4@example.com",
+        employee_code="SYS-0226",
+        full_name="Admin 4",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    user = User.objects.create_user(
+        email=None,
+        employee_code="SYS-0227",
+        full_name="No Email Emp",
+        password="ValidPassword123!",
+    )
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    resp = client.patch(
+        reverse("employee_detail", kwargs={"pk": user.id}),
+        {"email": "added@example.com"},
+        format="json",
+    )
+    assert resp.status_code == 200
+    user.refresh_from_db()
+    assert user.email == "added@example.com"

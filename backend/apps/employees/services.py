@@ -110,7 +110,7 @@ def update_employee(
         raise PermissionDenied("Super administrator profile cannot be modified by another user.")
 
     new_email = data.get("email")
-    if new_email and new_email.lower() != user.email.lower():
+    if new_email and new_email.lower() != (user.email or "").lower():
         if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
             raise ValidationError({"email": ["An account with this email already exists."]})
 
