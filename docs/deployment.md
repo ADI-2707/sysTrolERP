@@ -189,7 +189,9 @@ sudo systemctl status systrol-backend
 
 ## 5. Automated Maintenance & Cron Schedules
 
-Configure cron jobs to execute automated week closing and telemetry log retention pruning:
+The backend includes a built-in single-leader internal scheduler (`ENABLE_INTERNAL_SCHEDULER=True` by default) that executes `close_weeks`, `prune_logs`, `prune_notifications`, and `clearsessions` in `COMPANY_TIMEZONE` with automatic missed-run catch-up on startup.
+
+For standalone Linux VM deployments running external system cron (`ENABLE_INTERNAL_SCHEDULER=False`), configure cron jobs under the `systrol` user:
 
 ```bash
 sudo crontab -u systrol -e
@@ -198,11 +200,14 @@ sudo crontab -u systrol -e
 Add the following entries:
 
 ```cron
-# Auto-submit open timesheet weeks every Sunday at 23:59 company time
-59 23 * * 0 /opt/systrol/app/.venv/bin/python /opt/systrol/app/backend/manage.py close_weeks
+CRON_TZ=Asia/Kolkata
+# Auto-submit open timesheet weeks every Monday at 00:05 company time
+5 0 * * 1 /opt/systrol/app/.venv/bin/python /opt/systrol/app/backend/manage.py close_weeks
 
-# Prune audit and request logs based on retention settings daily at 02:00
+# Prune audit, telemetry, notification, and expired session records daily
 0 2 * * * /opt/systrol/app/.venv/bin/python /opt/systrol/app/backend/manage.py prune_logs
+15 2 * * * /opt/systrol/app/.venv/bin/python /opt/systrol/app/backend/manage.py prune_notifications
+30 2 * * * /opt/systrol/app/.venv/bin/python /opt/systrol/app/backend/manage.py clearsessions
 ```
 
 ---

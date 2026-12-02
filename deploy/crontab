@@ -1,2 +1,5 @@
-59 23 * * 0 python /app/manage.py close_weeks
+CRON_TZ=Asia/Kolkata
+5 0 * * 1 python /app/manage.py close_weeks
 0 2 * * * python /app/manage.py prune_logs
+15 2 * * * python /app/manage.py prune_notifications
+30 2 * * * python /app/manage.py clearsessions

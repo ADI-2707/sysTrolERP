@@ -2,8 +2,8 @@ name: Scheduled ERP Maintenance
 
 on:
   schedule:
-    - cron: '59 23 * * 0'
-    - cron: '0 2 * * *'
+    - cron: '35 18 * * 0'
+    - cron: '30 20 * * *'
   workflow_dispatch:
 
 jobs:
@@ -26,3 +26,4 @@ jobs:
           python backend/manage.py close_weeks
           python backend/manage.py prune_logs
           python backend/manage.py prune_notifications
+          python backend/manage.py clearsessions
