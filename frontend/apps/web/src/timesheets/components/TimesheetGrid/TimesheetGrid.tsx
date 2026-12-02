@@ -177,7 +177,9 @@ export function TimesheetGrid({
 
   const handleSelectNewProject = async (projectId: number) => {
     if (onAddRow) {
-      await onAddRow(projectId, "");
+      try {
+        await onAddRow(projectId, "");
+      } catch {}
     }
   };
 

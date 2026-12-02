@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useUiLock } from "@systrol/ui";
+import { Button, useOptionalToast, useUiLock } from "@systrol/ui";
+import { getErrorMessage } from "../../api";
 import { useAuth } from "../../auth";
 import { useWeekNavigation } from "../../timesheets/hooks/useWeekNavigation";
 import { DashboardSummaryCards } from "../../timesheets/components/DashboardSummaryCards";
@@ -39,6 +40,7 @@ export function TimesheetsDashboardPage() {
   const isSuper = isSuperAdmin;
   const canReviewTeam = isSuper || isAdmin;
   const { lock, unlock } = useUiLock();
+  const optionalToast = useOptionalToast();
 
   const [activeTab, setActiveTab] = useState<string>(isSuper ? "team" : "my");
   const {
@@ -64,6 +66,8 @@ export function TimesheetsDashboardPage() {
   const [telemetryData, setTelemetryData] = useState<TelemetrySummaryData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleReviewSearchChange = (val: string) => {
     setReviewSearch(val);
@@ -91,6 +95,7 @@ export function TimesheetsDashboardPage() {
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       if (!isSuper) {
         const tsData = await fetchOwnTimesheet(currentWeekStart);
@@ -136,7 +141,8 @@ export function TimesheetsDashboardPage() {
         setHealthData(hData);
         setTelemetryData(tData);
       }
-    } catch {
+    } catch (err: unknown) {
+      setLoadError(getErrorMessage(err, "Failed to load timesheet data. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -179,44 +185,78 @@ export function TimesheetsDashboardPage() {
     [currentWeekStart]
   );
 
+  const handleAutosaveError = useCallback(
+    (err: unknown) => {
+      const msg = getErrorMessage(err, "Failed to save hours.");
+      setActionError(msg);
+      optionalToast?.toast.error(msg);
+    },
+    [optionalToast]
+  );
+
   const {
     timesheet: activeTimesheet,
     updateCell,
     updateTiming,
     cellStatuses,
     globalStatus,
-  } = useTimesheetAutosave(ownTimesheet || dummyTimesheet);
+  } = useTimesheetAutosave(ownTimesheet || dummyTimesheet, {
+    onSaveError: handleAutosaveError,
+  });
+
+  const reportActionError = (err: unknown, fallback: string) => {
+    const msg = getErrorMessage(err, fallback);
+    setActionError(msg);
+    optionalToast?.toast.error(msg);
+  };
 
   const handleAddRow = async (projectId: number, description: string) => {
-    await createTimesheetRow({
-      project_id: projectId,
-      week: currentWeekStart,
-      description,
-    });
-    await loadData();
+    setActionError(null);
+    try {
+      await createTimesheetRow({
+        project_id: projectId,
+        week: currentWeekStart,
+        description,
+      });
+      await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to add project row.");
+      throw err;
+    }
   };
 
   const handleDeleteRow = async (rowId: number) => {
-    await deleteTimesheetRow(rowId);
-    await loadData();
+    setActionError(null);
+    try {
+      await deleteTimesheetRow(rowId);
+      await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to remove project row.");
+    }
   };
 
   const handleSubmitTimesheet = async () => {
+    setActionError(null);
     try {
       lock("Submitting timesheet for approval...");
       await submitOwnTimesheet(currentWeekStart);
       await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to submit timesheet.");
     } finally {
       unlock();
     }
   };
 
   const handleApproveTeamTimesheet = async (id: number) => {
+    setActionError(null);
     try {
       setProcessingId(id);
       lock("Approving timesheet...");
       await approveTimesheet(id);
       await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to approve timesheet.");
     } finally {
       setProcessingId(null);
       unlock();
@@ -224,11 +264,15 @@ export function TimesheetsDashboardPage() {
   };
 
   const handleReturnTeamTimesheet = async (id: number, reason: string) => {
+    setActionError(null);
     try {
       setProcessingId(id);
       lock("Returning timesheet...");
       await returnTimesheet(id, reason);
       await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to return timesheet.");
+      throw err;
     } finally {
       setProcessingId(null);
       unlock();
@@ -239,16 +283,22 @@ export function TimesheetsDashboardPage() {
     id: number,
     payload: { reason: string; status: TimesheetStatus }
   ) => {
+    setActionError(null);
     try {
       setProcessingId(id);
       lock("Updating timesheet status...");
       await overrideTimesheet(id, payload);
       await loadData();
+    } catch (err: unknown) {
+      reportActionError(err, "Failed to override timesheet status.");
+      throw err;
     } finally {
       setProcessingId(null);
       unlock();
     }
   };
+
+  const visibleError = loadError || actionError;
 
   return (
     <div className={styles.pageContainer} data-testid="timesheets-dashboard-page">
@@ -260,6 +310,21 @@ export function TimesheetsDashboardPage() {
           </p>
         </div>
       </div>
+
+      {visibleError && (
+        <div role="alert" className={styles.errorBanner} data-testid="timesheets-error-banner">
+          <span>{visibleError}</span>
+          {loadError ? (
+            <Button variant="secondary" size="sm" onClick={() => void loadData()}>
+              Retry
+            </Button>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => setActionError(null)}>
+              Dismiss
+            </Button>
+          )}
+        </div>
+      )}
 
       {isAdmin && (
         <AdminTimesheetTabs

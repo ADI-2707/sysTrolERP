@@ -1,5 +1,6 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { Modal, Button } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import styles from "./ReturnTimesheetModal.module.css";
 
 export interface ReturnTimesheetModalProps {
@@ -42,11 +43,7 @@ export function ReturnTimesheetModal({
       await onConfirm(trimmed);
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to return timesheet.");
-      }
+      setError(getErrorMessage(err, "Failed to return timesheet."));
     }
   };
 

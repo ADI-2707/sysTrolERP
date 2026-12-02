@@ -35,63 +35,66 @@ vi.mock("../auth", () => ({
   }),
 }));
 
-vi.mock("../api", () => ({
-  apiClient: {
-    get: vi.fn().mockImplementation((url: string) => {
-      if (url.includes("/api/auth/csrf/")) return Promise.resolve({ csrfToken: "dummy" });
-      if (url.includes("/api/timesheets/summary/")) {
-        return Promise.resolve({ current_week_total: "40.00", overtime_total: "0.00", approval_pending_count: 0 });
-      }
-      if (url.includes("/api/timesheets/my-weeks/")) {
-        return Promise.resolve({
-          week_start: "2026-03-30",
-          week_end: "2026-04-05",
-          status: "OPEN",
-          policy: { daily_regular_hours: "8.00", hour_step: "0.25", break_duration_hours: "1.00", overtime_threshold_daily: "8.00" },
-          days: [],
-          rows: [],
-        });
-      }
-      if (url.includes("/api/projects/")) {
-        return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
-      }
-      if (url.includes("/api/employees/")) {
-        return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
-      }
-      if (url.includes("/api/audit/logs/")) {
-        return Promise.resolve({ next: null, previous: null, results: [] });
-      }
-      if (url.includes("/api/telemetry/requests/")) {
-        return Promise.resolve({ next: null, previous: null, results: [] });
-      }
-      if (url.includes("/api/telemetry/errors/")) {
-        return Promise.resolve({ next: null, previous: null, results: [] });
-      }
-      if (url.includes("/api/telemetry/summary/")) {
-        return Promise.resolve({
-          "1h": { total_requests: 10, error_count: 0, avg_duration_ms: 20, p95_duration_ms: 50 },
-          "24h": { total_requests: 100, error_count: 1, avg_duration_ms: 25, p95_duration_ms: 60 },
-          "7d": { total_requests: 500, error_count: 5, avg_duration_ms: 22, p95_duration_ms: 55 },
-        });
-      }
-      if (url.includes("/api/timesheets/policy/")) {
-        return Promise.resolve({
-          standard_start_time: "09:00:00",
-          standard_end_time: "18:00:00",
-          daily_regular_hours: "8.00",
-          break_duration_hours: "1.00",
-          hour_step: "0.25",
-          overtime_threshold_daily: "8.00",
-        });
-      }
-      return Promise.resolve({});
-    }),
-    post: vi.fn().mockResolvedValue({}),
-    put: vi.fn().mockResolvedValue({}),
-    delete: vi.fn().mockResolvedValue({}),
-  },
-  ApiClientError: class ApiClientError extends Error {},
-}));
+vi.mock("../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api")>();
+  return {
+    ...actual,
+    apiClient: {
+      get: vi.fn().mockImplementation((url: string) => {
+        if (url.includes("/api/auth/csrf/")) return Promise.resolve({ csrfToken: "dummy" });
+        if (url.includes("/api/timesheets/summary/")) {
+          return Promise.resolve({ current_week_total: "40.00", overtime_total: "0.00", approval_pending_count: 0 });
+        }
+        if (url.includes("/api/timesheets/my-weeks/")) {
+          return Promise.resolve({
+            week_start: "2026-03-30",
+            week_end: "2026-04-05",
+            status: "OPEN",
+            policy: { daily_regular_hours: "8.00", hour_step: "0.25", break_duration_hours: "1.00", overtime_threshold_daily: "8.00" },
+            days: [],
+            rows: [],
+          });
+        }
+        if (url.includes("/api/projects/")) {
+          return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
+        }
+        if (url.includes("/api/employees/")) {
+          return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
+        }
+        if (url.includes("/api/audit/logs/")) {
+          return Promise.resolve({ next: null, previous: null, results: [] });
+        }
+        if (url.includes("/api/telemetry/requests/")) {
+          return Promise.resolve({ next: null, previous: null, results: [] });
+        }
+        if (url.includes("/api/telemetry/errors/")) {
+          return Promise.resolve({ next: null, previous: null, results: [] });
+        }
+        if (url.includes("/api/telemetry/summary/")) {
+          return Promise.resolve({
+            "1h": { total_requests: 10, error_count: 0, avg_duration_ms: 20, p95_duration_ms: 50 },
+            "24h": { total_requests: 100, error_count: 1, avg_duration_ms: 25, p95_duration_ms: 60 },
+            "7d": { total_requests: 500, error_count: 5, avg_duration_ms: 22, p95_duration_ms: 55 },
+          });
+        }
+        if (url.includes("/api/timesheets/policy/")) {
+          return Promise.resolve({
+            standard_start_time: "09:00:00",
+            standard_end_time: "18:00:00",
+            daily_regular_hours: "8.00",
+            break_duration_hours: "1.00",
+            hour_step: "0.25",
+            overtime_threshold_daily: "8.00",
+          });
+        }
+        return Promise.resolve({});
+      }),
+      post: vi.fn().mockResolvedValue({}),
+      put: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
+    },
+  };
+});
 
 async function expectNoAxeViolations(container: HTMLElement) {
   const results = await axe.run(container, {
