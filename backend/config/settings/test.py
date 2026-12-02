@@ -3,6 +3,7 @@ import os
 from .base import *
 
 DEBUG = False
+ENABLE_INTERNAL_SCHEDULER = False
 
 if os.environ.get("DATABASE_URL"):
     DATABASES = {"default": env.db("DATABASE_URL")}
