@@ -4,6 +4,7 @@ import time
 from django.conf import settings
 from django.contrib.auth import login, logout
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import permissions, status
@@ -175,6 +176,9 @@ class LoginView(APIView):
         )
 
         login(request, principal)
+        now_ts = int(timezone.now().timestamp())
+        request.session["session_created_at"] = now_ts
+        request.session["session_last_activity_at"] = now_ts
         request.session.modified = True
         request.session.save()
         register_user_session(
