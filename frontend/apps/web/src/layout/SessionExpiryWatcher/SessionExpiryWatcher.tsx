@@ -10,12 +10,19 @@ export function SessionExpiryWatcher() {
   const hasExpiredRef = useRef(false);
 
   useEffect(() => {
-    const unsubscribe = apiClient.onUnauthorized(() => {
+    const unsubscribe = apiClient.onUnauthorized((detail) => {
       if (hasExpiredRef.current || location.pathname === "/login") {
         return;
       }
       hasExpiredRef.current = true;
-      toastCtx.toast.warning("Your session has expired. Please sign in again.");
+      const isRevoked =
+        detail?.code === "account_revoked" ||
+        Boolean(detail?.message?.toLowerCase().includes("revoked"));
+      if (isRevoked) {
+        toastCtx.toast.error("Your account access has been revoked. Please contact your administrator.");
+      } else {
+        toastCtx.toast.warning("Your session has expired. Please sign in again.");
+      }
       navigate("/login", {
         replace: true,
         state: { from: location },

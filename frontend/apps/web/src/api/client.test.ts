@@ -189,4 +189,60 @@ describe("ApiClient", () => {
     expect(getErrorMessage(new Error("Network down"), "Fallback")).toBe("Network down");
     expect(getErrorMessage("unexpected", "Fallback")).toBe("Fallback");
   });
+
+  it("refreshes CSRF token and retries once on 403 csrf_failed", async () => {
+    document.cookie = "csrftoken=stale-csrf-token; path=/";
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          code: "csrf_failed",
+          message: "Security token expired or invalid.",
+          fields: {},
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ csrfToken: "fresh-csrf-token" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ saved: true }),
+      });
+
+    const result = await apiClient.post("/api/timesheets/submit/", {});
+    expect(result).toEqual({ saved: true });
+    expect(global.fetch).toHaveBeenNthCalledWith(2, "/api/auth/csrf/", expect.anything());
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      3,
+      "/api/timesheets/submit/",
+      expect.objectContaining({
+        headers: expect.objectContaining({ "X-CSRFToken": "fresh-csrf-token" }),
+      })
+    );
+  });
+
+  it("passes unauthorized error code and message to onUnauthorized listeners", async () => {
+    const onUnauthorized = vi.fn();
+    const unsubscribe = apiClient.onUnauthorized(onUnauthorized);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({
+        code: "account_revoked",
+        message: "User account has been revoked.",
+      }),
+    });
+
+    await expect(apiClient.get("/api/auth/me/")).rejects.toThrow();
+    expect(onUnauthorized).toHaveBeenCalledWith({
+      code: "account_revoked",
+      message: "User account has been revoked.",
+    });
+    unsubscribe();
+  });
 });
