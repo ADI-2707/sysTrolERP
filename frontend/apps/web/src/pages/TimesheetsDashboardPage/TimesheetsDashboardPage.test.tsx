@@ -340,10 +340,7 @@ describe("TimesheetsDashboardPage", () => {
     });
     vi.mocked(timesheetsApi.fetchAdminTimesheetDetail).mockResolvedValue({
       id: 101,
-      employee_id: 2,
-      employee_code: "SYS-002",
-      employee_name: "Alice Engineer",
-      employee_department: "Engineering",
+      employee: mockTeamTimesheets[0].employee,
       week_start_date: "2026-11-23",
       week_end_date: "2026-11-29",
       status: "SUBMITTED",
