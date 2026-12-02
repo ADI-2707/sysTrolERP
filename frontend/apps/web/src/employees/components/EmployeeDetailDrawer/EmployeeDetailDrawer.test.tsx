@@ -289,4 +289,30 @@ describe("EmployeeDetailDrawer", () => {
     expect(screen.queryByTestId("drawer-revoke-btn")).not.toBeInTheDocument();
     expect(screen.queryByTestId("drawer-restore-btn")).not.toBeInTheDocument();
   });
+
+  it("shows inline error and retry when recent timesheets fail to load", async () => {
+    vi.mocked(employeesApi.fetchEmployeeDetail).mockResolvedValueOnce(mockDetail);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets)
+      .mockRejectedValueOnce(new Error("Timesheets unavailable"))
+      .mockResolvedValueOnce({
+        count: 1,
+        next: null,
+        previous: null,
+        results: mockTimesheets,
+      });
+
+    renderDrawer();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-timesheets-error")).toBeInTheDocument();
+      expect(screen.getByText("Timesheets unavailable")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("drawer-emp-name")).toHaveTextContent("Alice Engineer");
+
+    fireEvent.click(screen.getByTestId("drawer-timesheets-retry-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-timesheet-50")).toBeInTheDocument();
+    });
+  });
 });
