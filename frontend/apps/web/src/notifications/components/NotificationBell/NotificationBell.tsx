@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, type UIEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { IconBell, Skeleton } from "@systrol/ui";
+import { Button, IconBell, Skeleton, useOptionalToast } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -35,16 +36,29 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number>(1);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef<boolean>(true);
   const navigate = useNavigate();
+  const optionalToast = useOptionalToast();
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadUnreadCount = useCallback(async () => {
     try {
       const res = await fetchUnreadCount();
-      setUnreadCount(res.unread_count);
+      if (isMountedRef.current) {
+        setUnreadCount(res.unread_count);
+      }
     } catch {}
   }, []);
 
@@ -80,33 +94,37 @@ export function NotificationBell() {
     };
   }, [loadUnreadCount]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
+  const loadInitialNotifications = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
+    setLoadMoreError(null);
     setPage(1);
     setHasMore(false);
     setIsLoadingMore(false);
 
-    fetchNotifications({ page: 1 })
-      .then((res) => {
-        if (isMounted) {
-          setNotifications(res.results);
-          setHasMore(Boolean(res.next));
-          const computedUnread = res.results.filter((n) => !n.is_read).length;
-          setUnreadCount(computedUnread);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
+    try {
+      const res = await fetchNotifications({ page: 1 });
+      if (isMountedRef.current) {
+        setNotifications(res.results);
+        setHasMore(Boolean(res.next));
+        const computedUnread = res.results.filter((n) => !n.is_read).length;
+        setUnreadCount(computedUnread);
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setError(getErrorMessage(err, "Failed to load notifications."));
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    void loadInitialNotifications();
+  }, [isOpen, loadInitialNotifications]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -149,6 +167,7 @@ export function NotificationBell() {
   const loadMore = async () => {
     if (!hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
+    setLoadMoreError(null);
     try {
       const nextPage = page + 1;
       const res = await fetchNotifications({ page: nextPage });
@@ -159,7 +178,8 @@ export function NotificationBell() {
       });
       setPage(nextPage);
       setHasMore(Boolean(res.next));
-    } catch {
+    } catch (err: unknown) {
+      setLoadMoreError(getErrorMessage(err, "Failed to load more notifications."));
     } finally {
       setIsLoadingMore(false);
     }
@@ -173,7 +193,9 @@ export function NotificationBell() {
           prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
         );
         setUnreadCount((prev) => Math.max(0, prev - 1));
-      } catch {}
+      } catch (err: unknown) {
+        optionalToast?.toast.error(getErrorMessage(err, "Failed to mark notification as read."));
+      }
     }
     setIsOpen(false);
     if (item.action_url) {
@@ -186,7 +208,9 @@ export function NotificationBell() {
       await markAllNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       setUnreadCount(0);
-    } catch {}
+    } catch (err: unknown) {
+      optionalToast?.toast.error(getErrorMessage(err, "Failed to mark notifications as read."));
+    }
   };
 
   return (
@@ -243,6 +267,18 @@ export function NotificationBell() {
                 </div>
               ))}
             </div>
+          ) : error ? (
+            <div className={styles.errorState} role="alert" data-testid="notification-error-state">
+              <p className={styles.errorText}>{error}</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void loadInitialNotifications()}
+                data-testid="notification-retry-button"
+              >
+                Retry
+              </Button>
+            </div>
           ) : notifications.length === 0 ? (
             <div className={styles.emptyState}>No notifications</div>
           ) : (
@@ -284,6 +320,23 @@ export function NotificationBell() {
                     </div>
                     <Skeleton width="85%" height={12} />
                   </div>
+                </li>
+              )}
+              {loadMoreError && (
+                <li
+                  className={styles.loadMoreError}
+                  role="alert"
+                  data-testid="notification-load-more-error"
+                >
+                  <span>{loadMoreError}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void loadMore()}
+                    data-testid="notification-load-more-retry"
+                  >
+                    Retry
+                  </Button>
                 </li>
               )}
             </ul>

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { ToastProvider } from "@systrol/ui";
 import { NotificationBell } from "./NotificationBell";
 import * as notificationsApi from "../../../api/notifications";
 
@@ -372,5 +373,190 @@ describe("NotificationBell", () => {
       }
       vi.useRealTimers();
     }
+  });
+
+  it("shows error state with retry when initial notification fetch fails", async () => {
+    vi.spyOn(notificationsApi, "fetchUnreadCount").mockResolvedValue({
+      unread_count: 1,
+      has_unread: true,
+    });
+    const fetchSpy = vi
+      .spyOn(notificationsApi, "fetchNotifications")
+      .mockRejectedValueOnce(new Error("Notifications service unreachable"))
+      .mockResolvedValueOnce({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [
+          {
+            id: 55,
+            actor_label: "ADM-001",
+            event_type: "TIMESHEET_APPROVED",
+            category: "TIMESHEET",
+            priority: "NORMAL",
+            title: "Recovered Notice",
+            body: "Loaded after retry",
+            action_url: "",
+            is_read: false,
+            read_at: null,
+            metadata: {},
+            created_at: new Date().toISOString(),
+          },
+        ],
+      });
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTestId("notification-bell-button"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("notification-error-state")).toBeInTheDocument();
+      expect(screen.getByText("Notifications service unreachable")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("notification-retry-button"));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Recovered Notice")).toBeInTheDocument();
+    });
+  });
+
+  it("shows inline retry when loading more notifications fails", async () => {
+    vi.spyOn(notificationsApi, "fetchUnreadCount").mockResolvedValue({
+      unread_count: 1,
+      has_unread: true,
+    });
+
+    const fetchSpy = vi.spyOn(notificationsApi, "fetchNotifications");
+    fetchSpy
+      .mockResolvedValueOnce({
+        count: 2,
+        next: "http://testserver/api/notifications/?page=2",
+        previous: null,
+        results: [
+          {
+            id: 1,
+            actor_label: "ADM-001",
+            event_type: "TIMESHEET_SUBMITTED",
+            category: "TIMESHEET",
+            priority: "NORMAL",
+            title: "First Notification",
+            body: "First page content",
+            action_url: "",
+            is_read: true,
+            read_at: null,
+            metadata: {},
+            created_at: new Date().toISOString(),
+          },
+        ],
+      })
+      .mockRejectedValueOnce(new Error("Page 2 failed"))
+      .mockResolvedValueOnce({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [
+          {
+            id: 2,
+            actor_label: "ADM-001",
+            event_type: "TIMESHEET_APPROVED",
+            category: "TIMESHEET",
+            priority: "NORMAL",
+            title: "Second Notification",
+            body: "Recovered page 2",
+            action_url: "",
+            is_read: true,
+            read_at: null,
+            metadata: {},
+            created_at: new Date().toISOString(),
+          },
+        ],
+      });
+
+    render(
+      <MemoryRouter>
+        <NotificationBell />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTestId("notification-bell-button"));
+
+    await waitFor(() => {
+      expect(screen.getByText("First Notification")).toBeInTheDocument();
+    });
+
+    const listElement = screen.getByTestId("notification-list");
+    Object.defineProperty(listElement, "scrollHeight", { value: 500, configurable: true });
+    Object.defineProperty(listElement, "scrollTop", { value: 480, configurable: true });
+    Object.defineProperty(listElement, "clientHeight", { value: 100, configurable: true });
+
+    fireEvent.scroll(listElement);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("notification-load-more-error")).toBeInTheDocument();
+      expect(screen.getByText("Page 2 failed")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("notification-load-more-retry"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Second Notification")).toBeInTheDocument();
+    });
+  });
+
+  it("shows error toast when mark all read fails", async () => {
+    vi.spyOn(notificationsApi, "fetchUnreadCount").mockResolvedValue({
+      unread_count: 1,
+      has_unread: true,
+    });
+    vi.spyOn(notificationsApi, "fetchNotifications").mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 1,
+          actor_label: "ADM-001",
+          event_type: "TIMESHEET_SUBMITTED",
+          category: "TIMESHEET",
+          priority: "NORMAL",
+          title: "Notice",
+          body: "Body",
+          action_url: "",
+          is_read: false,
+          read_at: null,
+          metadata: {},
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+    vi.spyOn(notificationsApi, "markAllNotificationsRead").mockRejectedValueOnce(
+      new Error("Mark read rejected")
+    );
+
+    render(
+      <ToastProvider>
+        <MemoryRouter>
+          <NotificationBell />
+        </MemoryRouter>
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByTestId("notification-bell-button"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mark-all-read-button")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("mark-all-read-button"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Mark read rejected")).toBeInTheDocument();
+    });
   });
 });
