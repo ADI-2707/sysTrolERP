@@ -407,18 +407,32 @@ def submit_own_timesheet(
 def close_expired_weeks(*, dry_run: bool = False) -> int:
     today = company_today()
     current_monday, _ = week_bounds(today)
-    expired_qs = Timesheet.objects.filter(
-        status=TimesheetWeekStatus.OPEN,
-        week_start_date__lt=current_monday,
+    expired_ids = list(
+        Timesheet.objects.filter(
+            status=TimesheetWeekStatus.OPEN,
+            week_start_date__lt=current_monday,
+        ).values_list("id", flat=True)
     )
-    count = expired_qs.count()
+    if dry_run or not expired_ids:
+        return len(expired_ids)
 
-    if not dry_run and count > 0:
-        now = timezone.now()
-        for ts in expired_qs:
+    now = timezone.now()
+    closed_count = 0
+    for ts_id in expired_ids:
+        with transaction.atomic():
+            ts = (
+                Timesheet.objects.select_for_update()
+                .select_related("employee")
+                .filter(pk=ts_id, status=TimesheetWeekStatus.OPEN)
+                .first()
+            )
+            if ts is None:
+                continue
+
             ts.status = TimesheetWeekStatus.SUBMITTED
             ts.submitted_at = now
             ts.save(update_fields=["status", "submitted_at", "updated_at"])
+            closed_count += 1
 
             audit_services.record(
                 action="TIMESHEET_AUTO_SUBMIT",
@@ -440,7 +454,7 @@ def close_expired_weeks(*, dry_run: bool = False) -> int:
                 )
             )
 
-    return count
+    return closed_count
 
 
 def approve_timesheet(

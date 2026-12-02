@@ -76,3 +76,13 @@ def test_close_weeks_command():
         assert AuditLog.objects.filter(
             action="TIMESHEET_AUTO_SUBMIT", entity_id=str(past_ts.id)
         ).exists()
+
+        out_repeat = io.StringIO()
+        call_command("close_weeks", stdout=out_repeat)
+        assert "Closed 0" in out_repeat.getvalue()
+        assert (
+            AuditLog.objects.filter(
+                action="TIMESHEET_AUTO_SUBMIT", entity_id=str(past_ts.id)
+            ).count()
+            == 1
+        )
