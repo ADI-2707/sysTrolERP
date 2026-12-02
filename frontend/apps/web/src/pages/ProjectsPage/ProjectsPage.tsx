@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Tabs, EmptyState, Button, Pagination } from "@systrol/ui";
+import { Tabs, EmptyState, Button, Pagination, useDebouncedValue } from "@systrol/ui";
 import { useAuth } from "../../auth";
+import { getErrorMessage, isAbortError } from "../../api";
 import { fetchProjects, createProject, type CreateProjectPayload } from "../../api/projects";
 import type { ProjectListItem } from "../../projects/types";
 import { ProjectCard } from "../../projects/components/ProjectCard";
@@ -21,6 +22,7 @@ export function ProjectsPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState<string>("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<string>("active");
   const [sortFilter, setSortFilter] = useState<string>("-created_at");
@@ -36,7 +38,6 @@ export function ProjectsPage() {
 
   const handleSearchChange = (val: string) => {
     setSearch(val);
-    setPage(1);
   };
 
   const handleStatusFilterChange = (val: string) => {
@@ -54,49 +55,62 @@ export function ProjectsPage() {
     setPage(1);
   };
 
-  const loadProjects = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params: {
-        search?: string;
-        status?: string;
-        is_active?: boolean;
-        ordering?: string;
-        page?: number;
-        page_size?: number;
-      } = {
-        page,
-        page_size: pageSize,
-      };
-      if (search.trim()) params.search = search.trim();
-      if (statusFilter) params.status = statusFilter;
-      if (sortFilter) params.ordering = sortFilter;
-      if (!canManageProjects) {
-        params.is_active = true;
-      } else if (activeFilter === "active") {
-        params.is_active = true;
-      } else if (activeFilter === "inactive") {
-        params.is_active = false;
-      }
+  const loadProjects = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const params: {
+          search?: string;
+          status?: string;
+          is_active?: boolean;
+          ordering?: string;
+          page?: number;
+          page_size?: number;
+        } = {
+          page,
+          page_size: pageSize,
+        };
+        if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
+        if (statusFilter) params.status = statusFilter;
+        if (sortFilter) params.ordering = sortFilter;
+        if (!canManageProjects) {
+          params.is_active = true;
+        } else if (activeFilter === "active") {
+          params.is_active = true;
+        } else if (activeFilter === "inactive") {
+          params.is_active = false;
+        }
 
-      const res = await fetchProjects(params);
-      setProjects(res.results || []);
-      setTotalCount(res.count || 0);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to load projects.");
+        const res = await fetchProjects(params, signal ? { signal } : undefined);
+        setProjects(res.results || []);
+        setTotalCount(res.count || 0);
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
+        setError(getErrorMessage(err, "Failed to load projects."));
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [search, statusFilter, activeFilter, sortFilter, canManageProjects, page]);
+    },
+    [debouncedSearch, statusFilter, activeFilter, sortFilter, canManageProjects, page]
+  );
+
+  const prevSearchRef = useRef(debouncedSearch);
 
   useEffect(() => {
-    loadProjects();
-  }, [loadProjects]);
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
+    const controller = new AbortController();
+    void loadProjects(controller.signal);
+    return () => controller.abort();
+  }, [loadProjects, debouncedSearch, page]);
 
   const displayedProjects = useMemo(() => {
     if (!canManageProjects) {

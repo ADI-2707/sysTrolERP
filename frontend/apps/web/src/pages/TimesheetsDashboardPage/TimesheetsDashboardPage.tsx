@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Button, useOptionalToast, useUiLock } from "@systrol/ui";
-import { getErrorMessage } from "../../api";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Button, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
+import { getErrorMessage, isAbortError } from "../../api";
 import { useAuth } from "../../auth";
 import { useWeekNavigation } from "../../timesheets/hooks/useWeekNavigation";
 import { DashboardSummaryCards } from "../../timesheets/components/DashboardSummaryCards";
@@ -58,6 +58,7 @@ export function TimesheetsDashboardPage() {
   const [reviewPage, setReviewPage] = useState<number>(1);
   const reviewPageSize = 20;
   const [reviewSearch, setReviewSearch] = useState<string>("");
+  const debouncedReviewSearch = useDebouncedValue(reviewSearch, 300);
   const [reviewStatus, setReviewStatus] = useState<string>("ALL");
   const [reviewAllPending, setReviewAllPending] = useState<boolean>(false);
   const [reviewDepartment, setReviewDepartment] = useState<string>("");
@@ -71,7 +72,6 @@ export function TimesheetsDashboardPage() {
 
   const handleReviewSearchChange = (val: string) => {
     setReviewSearch(val);
-    setReviewPage(1);
   };
 
   const handleReviewStatusChange = (val: string) => {
@@ -93,64 +93,91 @@ export function TimesheetsDashboardPage() {
     setReviewPage(1);
   }, [currentWeekStart]);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      if (!isSuper) {
-        const tsData = await fetchOwnTimesheet(currentWeekStart);
-        setOwnTimesheet(tsData);
-      }
-
-      if (canReviewTeam) {
-        const teamParams: {
-          week?: string;
-          page: number;
-          page_size: number;
-          search?: string;
-          status?: string;
-          department?: string;
-          all_pending?: boolean;
-        } = {
-          page: reviewPage,
-          page_size: reviewPageSize,
-        };
-        if (!reviewAllPending) {
-          teamParams.week = currentWeekStart;
-        } else {
-          teamParams.all_pending = true;
+  const loadData = useCallback(
+    async (signal?: AbortSignal) => {
+      const reqOptions = signal ? { signal } : undefined;
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        if (!isSuper) {
+          const tsData = await fetchOwnTimesheet(currentWeekStart, reqOptions);
+          setOwnTimesheet(tsData);
         }
-        if (reviewSearch.trim()) teamParams.search = reviewSearch.trim();
-        if (!reviewAllPending && reviewStatus !== "ALL") teamParams.status = reviewStatus;
-        if (reviewDepartment) teamParams.department = reviewDepartment;
 
-        const [sumData, teamData] = await Promise.all([
-          fetchTimesheetSummary(currentWeekStart),
-          fetchTeamTimesheets(teamParams),
-        ]);
-        setAdminSummary(sumData);
-        setTeamTimesheets(teamData.results || []);
-        setTotalReviewCount(teamData.count || 0);
-      }
+        if (canReviewTeam) {
+          const teamParams: {
+            week?: string;
+            page: number;
+            page_size: number;
+            search?: string;
+            status?: string;
+            department?: string;
+            all_pending?: boolean;
+          } = {
+            page: reviewPage,
+            page_size: reviewPageSize,
+          };
+          if (!reviewAllPending) {
+            teamParams.week = currentWeekStart;
+          } else {
+            teamParams.all_pending = true;
+          }
+          if (debouncedReviewSearch.trim()) teamParams.search = debouncedReviewSearch.trim();
+          if (!reviewAllPending && reviewStatus !== "ALL") teamParams.status = reviewStatus;
+          if (reviewDepartment) teamParams.department = reviewDepartment;
 
-      if (isSuper) {
-        const [hData, tData] = await Promise.all([
-          fetchHealthCheck(),
-          fetchTelemetrySummary(),
-        ]);
-        setHealthData(hData);
-        setTelemetryData(tData);
+          const [sumData, teamData] = await Promise.all([
+            fetchTimesheetSummary(currentWeekStart, reqOptions),
+            fetchTeamTimesheets(teamParams, reqOptions),
+          ]);
+          setAdminSummary(sumData);
+          setTeamTimesheets(teamData.results || []);
+          setTotalReviewCount(teamData.count || 0);
+        }
+
+        if (isSuper) {
+          const [hData, tData] = await Promise.all([
+            fetchHealthCheck(),
+            fetchTelemetrySummary(reqOptions),
+          ]);
+          setHealthData(hData);
+          setTelemetryData(tData);
+        }
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
+        setLoadError(getErrorMessage(err, "Failed to load timesheet data. Please try again."));
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
-    } catch (err: unknown) {
-      setLoadError(getErrorMessage(err, "Failed to load timesheet data. Please try again."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentWeekStart, isSuper, canReviewTeam, reviewPage, reviewSearch, reviewStatus, reviewAllPending, reviewDepartment]);
+    },
+    [
+      currentWeekStart,
+      isSuper,
+      canReviewTeam,
+      reviewPage,
+      debouncedReviewSearch,
+      reviewStatus,
+      reviewAllPending,
+      reviewDepartment,
+    ]
+  );
+
+  const prevReviewSearchRef = useRef(debouncedReviewSearch);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (prevReviewSearchRef.current !== debouncedReviewSearch) {
+      prevReviewSearchRef.current = debouncedReviewSearch;
+      if (reviewPage !== 1) {
+        setReviewPage(1);
+        return;
+      }
+    }
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData, debouncedReviewSearch, reviewPage]);
 
   const dummyTimesheet: TimesheetData = useMemo(
     () => ({

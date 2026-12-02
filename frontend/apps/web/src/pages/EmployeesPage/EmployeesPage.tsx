@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, useToast, type TableColumn } from "@systrol/ui";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, useDebouncedValue, useToast, type TableColumn } from "@systrol/ui";
 import { useAuth } from "../../auth";
-import { getErrorMessage } from "../../api";
+import { getErrorMessage, isAbortError } from "../../api";
 import {
   fetchEmployees,
   createEmployee,
@@ -67,6 +67,7 @@ export function EmployeesPage() {
   });
 
   const [search, setSearch] = useState<string>("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [departmentFilter, setDepartmentFilter] = useState<string>("");
@@ -76,32 +77,52 @@ export function EmployeesPage() {
   const [page, setPage] = useState<number>(1);
   const pageSize = 20;
 
-  const loadEmployees = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const orderingParam = sortDirection === "desc" ? `-${sortColumn}` : sortColumn;
-      const res = await fetchEmployees({
-        search: search.trim() || undefined,
-        role: roleFilter || undefined,
-        status: statusFilter || undefined,
-        department: departmentFilter || undefined,
-        allocation_status: allocationFilter || undefined,
-        ordering: orderingParam,
-        page,
-      });
-      setEmployees(res.results || []);
-      setTotalCount(res.count || 0);
-    } catch (err: unknown) {
-      setError(getErrorMessage(err, "Failed to load employees list."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [search, roleFilter, statusFilter, departmentFilter, allocationFilter, sortColumn, sortDirection, page]);
+  const loadEmployees = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const orderingParam = sortDirection === "desc" ? `-${sortColumn}` : sortColumn;
+        const res = await fetchEmployees(
+          {
+            search: debouncedSearch.trim() || undefined,
+            role: roleFilter || undefined,
+            status: statusFilter || undefined,
+            department: departmentFilter || undefined,
+            allocation_status: allocationFilter || undefined,
+            ordering: orderingParam,
+            page,
+          },
+          signal ? { signal } : undefined
+        );
+        setEmployees(res.results || []);
+        setTotalCount(res.count || 0);
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
+        setError(getErrorMessage(err, "Failed to load employees list."));
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [debouncedSearch, roleFilter, statusFilter, departmentFilter, allocationFilter, sortColumn, sortDirection, page]
+  );
+
+  const prevSearchRef = useRef(debouncedSearch);
 
   useEffect(() => {
-    loadEmployees();
-  }, [loadEmployees]);
+    if (prevSearchRef.current !== debouncedSearch) {
+      prevSearchRef.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
+    const controller = new AbortController();
+    void loadEmployees(controller.signal);
+    return () => controller.abort();
+  }, [loadEmployees, debouncedSearch, page]);
 
   const handleSort = (columnKey: string, direction: "asc" | "desc") => {
     setSortColumn(columnKey);
@@ -375,7 +396,6 @@ export function EmployeesPage() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setPage(1);
             }}
             data-testid="employee-search-input"
           />

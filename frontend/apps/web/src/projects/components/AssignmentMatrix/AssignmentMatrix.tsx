@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { Spinner, EmptyState, Input, Button, Pagination, useToast } from "@systrol/ui";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Spinner, EmptyState, Input, Button, Pagination, useDebouncedValue, useToast } from "@systrol/ui";
+import { getErrorMessage, isAbortError } from "../../../api";
 import {
   fetchAssignmentMatrix,
   addProjectMember,
@@ -24,44 +25,65 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
 
   const [employeeSearch, setEmployeeSearch] = useState<string>("");
   const [projectSearch, setProjectSearch] = useState<string>("");
+  const debouncedEmployeeSearch = useDebouncedValue(employeeSearch, 300);
+  const debouncedProjectSearch = useDebouncedValue(projectSearch, 300);
   const [employeePage, setEmployeePage] = useState<number>(1);
   const employeePageSize = 25;
   const [togglingKeys, setTogglingKeys] = useState<Set<string>>(new Set());
 
-  const loadMatrix = useCallback(async (pageToLoad = employeePage) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAssignmentMatrix({
-        page: pageToLoad,
-        page_size: employeePageSize,
-        employee_search: employeeSearch.trim() || undefined,
-        project_search: projectSearch.trim() || undefined,
-      });
-      setData(res);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to load assignment matrix.");
+  const loadMatrix = useCallback(
+    async (pageToLoad = employeePage, signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await fetchAssignmentMatrix(
+          {
+            page: pageToLoad,
+            page_size: employeePageSize,
+            employee_search: debouncedEmployeeSearch.trim() || undefined,
+            project_search: debouncedProjectSearch.trim() || undefined,
+          },
+          signal ? { signal } : undefined
+        );
+        setData(res);
+      } catch (err: unknown) {
+        if (isAbortError(err)) return;
+        setError(getErrorMessage(err, "Failed to load assignment matrix."));
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [employeePage, employeePageSize, employeeSearch, projectSearch]);
+    },
+    [employeePage, employeePageSize, debouncedEmployeeSearch, debouncedProjectSearch]
+  );
+
+  const prevEmployeeSearchRef = useRef(debouncedEmployeeSearch);
+  const prevProjectSearchRef = useRef(debouncedProjectSearch);
 
   useEffect(() => {
-    loadMatrix(employeePage);
-  }, [loadMatrix, employeePage]);
+    if (
+      prevEmployeeSearchRef.current !== debouncedEmployeeSearch ||
+      prevProjectSearchRef.current !== debouncedProjectSearch
+    ) {
+      prevEmployeeSearchRef.current = debouncedEmployeeSearch;
+      prevProjectSearchRef.current = debouncedProjectSearch;
+      if (employeePage !== 1) {
+        setEmployeePage(1);
+        return;
+      }
+    }
+    const controller = new AbortController();
+    void loadMatrix(employeePage, controller.signal);
+    return () => controller.abort();
+  }, [loadMatrix, employeePage, debouncedEmployeeSearch, debouncedProjectSearch]);
 
   const handleEmployeeSearchChange = (val: string) => {
     setEmployeeSearch(val);
-    setEmployeePage(1);
   };
 
   const handleProjectSearchChange = (val: string) => {
     setProjectSearch(val);
-    setEmployeePage(1);
   };
 
   const assignmentSet = useMemo(() => {

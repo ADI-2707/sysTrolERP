@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TimesheetsDashboardPage } from "./TimesheetsDashboardPage";
 import { ApiClientError } from "../../api";
@@ -394,5 +394,67 @@ describe("TimesheetsDashboardPage", () => {
         "Cannot approve timesheet in status APPROVED."
       );
     });
+  });
+
+  it("debounces team review search before fetching team timesheets", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 99,
+        employee_code: "ADM-1",
+        full_name: "Admin User",
+        role: "ADMIN",
+        email: "admin@systrol.com",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    vi.useFakeTimers();
+    try {
+      render(<TimesheetsDashboardPage />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+      const initialCalls = vi.mocked(timesheetsApi.fetchTeamTimesheets).mock.calls.length;
+      const searchInput = screen.getByTestId("search-employee-input");
+      fireEvent.change(searchInput, { target: { value: "A" } });
+      fireEvent.change(searchInput, { target: { value: "Al" } });
+      fireEvent.change(searchInput, { target: { value: "Alice" } });
+
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledTimes(initialCalls);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledTimes(initialCalls + 1);
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "Alice", page: 1 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
