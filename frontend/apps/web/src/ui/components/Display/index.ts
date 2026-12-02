@@ -4,6 +4,8 @@ export * from "./Avatar";
 export * from "./Card";
 export * from "./Skeleton";
 export * from "./TableSkeleton";
+export * from "./DetailSkeleton";
+export * from "./FormSkeleton";
 export * from "./Spinner";
 export * from "./ProgressBar";
 export * from "./ProgressRing";

@@ -20,9 +20,43 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      .app-boot-loader {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #f8fafc;
+      }
+      html[data-theme="dark"] .app-boot-loader {
+        background-color: #0b1411;
+      }
+      .app-boot-spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid rgba(46, 125, 50, 0.2);
+        border-top-color: #2e7d32;
+        border-radius: 50%;
+        animation: appBootSpin 0.7s linear infinite;
+      }
+      @keyframes appBootSpin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .app-boot-spinner {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-boot-loader" role="status" aria-label="Loading application">
+        <span class="app-boot-spinner"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

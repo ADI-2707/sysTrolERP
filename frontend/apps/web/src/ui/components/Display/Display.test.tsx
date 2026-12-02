@@ -10,6 +10,8 @@ import { ProgressRing } from "./ProgressRing";
 import { Skeleton } from "./Skeleton";
 import { Spinner } from "./Spinner";
 import { TableSkeleton } from "./TableSkeleton";
+import { DetailSkeleton } from "./DetailSkeleton";
+import { FormSkeleton } from "./FormSkeleton";
 
 describe("Display components", () => {
   it("renders Badge with variant", () => {
@@ -83,5 +85,16 @@ describe("Display components", () => {
     render(<TableSkeleton rows={4} columns={6} hasAvatar={true} />);
     expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
     expect(screen.getAllByTestId("table-skeleton-row")).toHaveLength(4);
+  });
+
+  it("renders DetailSkeleton and FormSkeleton with status role", () => {
+    render(
+      <div>
+        <DetailSkeleton cards={3} sections={2} />
+        <FormSkeleton fields={4} />
+      </div>
+    );
+    expect(screen.getByTestId("detail-skeleton")).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("form-skeleton")).toHaveAttribute("role", "status");
   });
 });
