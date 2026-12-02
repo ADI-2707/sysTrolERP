@@ -1,8 +1,10 @@
 import pytest
+from django.core.cache import caches
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
+from apps.core.throttling import DatabaseAnonRateThrottle, DatabaseUserRateThrottle
 from config.settings import base as base_settings
 
 
@@ -10,9 +12,25 @@ def test_base_settings_configure_database_throttle_cache():
     throttle_cfg = base_settings.CACHES["throttle"]
     assert throttle_cfg["BACKEND"] == "django.core.cache.backends.db.DatabaseCache"
     assert throttle_cfg["LOCATION"] == "systrol_throttle_cache"
+    assert throttle_cfg["OPTIONS"]["MAX_ENTRIES"] == 10000
+    assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] == [
+        "apps.core.throttling.DatabaseAnonRateThrottle",
+        "apps.core.throttling.DatabaseUserRateThrottle",
+    ]
     assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["login"] == "10/minute"
     assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["password_change"] == "5/minute"
     assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["export"] == "20/minute"
+    assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["csrf"] == "30/minute"
+    assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["admin_action"] == "30/minute"
+    assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["bulk_write"] == "60/minute"
+    assert base_settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["telemetry_read"] == "60/minute"
+
+
+def test_global_database_throttles_use_throttle_cache_alias():
+    anon_throttle = DatabaseAnonRateThrottle()
+    user_throttle = DatabaseUserRateThrottle()
+    assert anon_throttle.cache is caches["throttle"]
+    assert user_throttle.cache is caches["throttle"]
 
 
 @pytest.mark.django_db

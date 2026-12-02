@@ -98,6 +98,10 @@ CACHES = {
     "throttle": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "systrol_throttle_cache",
+        "OPTIONS": {
+            "MAX_ENTRIES": 10000,
+            "CULL_FREQUENCY": 4,
+        },
     },
 }
 
@@ -149,8 +153,8 @@ REST_FRAMEWORK = {
         "apps.accounts.authentication.UnifiedSessionAuthentication",
     ],
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttling.DatabaseAnonRateThrottle",
+        "apps.core.throttling.DatabaseUserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/minute",
@@ -158,6 +162,10 @@ REST_FRAMEWORK = {
         "login": "10/minute",
         "password_change": "5/minute",
         "export": "20/minute",
+        "csrf": "30/minute",
+        "admin_action": "30/minute",
+        "bulk_write": "60/minute",
+        "telemetry_read": "60/minute",
     },
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
