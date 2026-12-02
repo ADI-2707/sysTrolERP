@@ -51,6 +51,7 @@ def test_login_enforces_csrf_protection():
         format="json",
     )
     assert blocked.status_code == 403
+    assert blocked.json()["code"] == "csrf_failed"
 
     csrf_resp = client.get(reverse("auth_csrf"))
     assert csrf_resp.status_code == 200

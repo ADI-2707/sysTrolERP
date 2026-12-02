@@ -1,11 +1,40 @@
 import traceback
 
+from django.db import IntegrityError
+from django.http import JsonResponse
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 
+class ConflictError(exceptions.APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "A conflicting record already exists or was modified concurrently."
+    default_code = "conflict"
+
+
+def csrf_failure_view(request, reason=""):
+    return JsonResponse(
+        {
+            "code": "csrf_failed",
+            "message": "Security token expired or invalid. Please refresh and try again.",
+            "fields": {},
+        },
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
 def custom_exception_handler(exc, context):
+    if isinstance(exc, IntegrityError):
+        return Response(
+            {
+                "code": "conflict",
+                "message": "This record conflicts with an existing record or was modified concurrently. Please refresh and try again.",
+                "fields": {},
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
     response = exception_handler(exc, context)
 
     if response is None:
