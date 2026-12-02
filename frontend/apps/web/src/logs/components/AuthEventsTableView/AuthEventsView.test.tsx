@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthEventsTableView } from "./AuthEventsTableView";
 import * as logsApi from "../../../api/logs";
@@ -184,5 +184,42 @@ describe("AuthEventsTableView", () => {
     await waitFor(() => {
       expect(screen.getByText("LOGIN_SUCCESS")).toBeInTheDocument();
     });
+  });
+
+  it("debounces search prop changes before querying auth events", async () => {
+    vi.mocked(logsApi.fetchAuditLogs).mockResolvedValue({
+      next: null,
+      previous: null,
+      results: mockAuthEvents,
+    });
+
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<AuthEventsTableView search="" />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(1);
+
+      rerender(<AuthEventsTableView search="A" />);
+      rerender(<AuthEventsTableView search="Alice" />);
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(2);
+      expect(logsApi.fetchAuditLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "Alice" }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

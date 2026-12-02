@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { RequestsTableView } from "./RequestsTableView";
 import { ErrorsTableView } from "../ErrorsTableView";
 import * as logsApi from "../../../api/logs";
@@ -196,5 +196,55 @@ describe("ErrorsTableView and ErrorDetailDrawer", () => {
       expect(screen.getByTestId("error-drawer-no-trace")).toBeInTheDocument();
     });
     expect(screen.getByText("No stack trace recorded for this error.")).toBeInTheDocument();
+  });
+
+  it("debounces search and errorClassFilter updates across request and error views", async () => {
+    vi.mocked(logsApi.fetchRequestLogs).mockResolvedValue({
+      next: null,
+      previous: null,
+      results: mockRequests,
+    });
+    vi.mocked(logsApi.fetchErrorLogs).mockResolvedValue({
+      next: null,
+      previous: null,
+      results: mockErrors,
+    });
+
+    vi.useFakeTimers();
+    try {
+      const reqRender = render(<RequestsTableView search="" />);
+      const errRender = render(<ErrorsTableView search="" errorClassFilter="" />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchRequestLogs).toHaveBeenCalledTimes(1);
+      expect(logsApi.fetchErrorLogs).toHaveBeenCalledTimes(1);
+
+      reqRender.rerender(<RequestsTableView search="/api/timesheets" />);
+      errRender.rerender(<ErrorsTableView search="timeout" errorClassFilter="TimeoutError" />);
+
+      expect(logsApi.fetchRequestLogs).toHaveBeenCalledTimes(1);
+      expect(logsApi.fetchErrorLogs).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchRequestLogs).toHaveBeenCalledTimes(2);
+      expect(logsApi.fetchRequestLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "/api/timesheets" }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+      expect(logsApi.fetchErrorLogs).toHaveBeenCalledTimes(2);
+      expect(logsApi.fetchErrorLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "timeout", error_class: "TimeoutError" }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

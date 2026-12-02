@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Button, Spinner, EmptyState, type TableColumn } from "@systrol/ui";
+import { Table, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchErrorLogs } from "../../../api/logs";
+import { getErrorMessage, isAbortError } from "../../../api";
 import type { ErrorLogItem } from "../../types";
 import { ErrorDetailDrawer } from "../ErrorDetailDrawer";
 import styles from "./ErrorsTableView.module.css";
@@ -21,6 +22,8 @@ export function ErrorsTableView({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedError, setSelectedError] = useState<ErrorLogItem | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedErrorClass = useDebouncedValue(errorClassFilter, 300);
 
   const extractCursor = (urlStr: string | null): string | null => {
     if (!urlStr) return null;
@@ -33,34 +36,38 @@ export function ErrorsTableView({
   };
 
   const loadErrors = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, signal?: AbortSignal) => {
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetchErrorLogs({
-          search: search.trim() || undefined,
-          error_class: errorClassFilter.trim() || undefined,
+        const params = {
+          search: debouncedSearch.trim() || undefined,
+          error_class: debouncedErrorClass.trim() || undefined,
           cursor,
-        });
+        };
+        const res = signal
+          ? await fetchErrorLogs(params, { signal })
+          : await fetchErrorLogs(params);
         setErrors(res.results || []);
         setNextCursor(extractCursor(res.next));
         setPrevCursor(extractCursor(res.previous));
       } catch (err: unknown) {
-        if (err instanceof Error) {
-          setErrorMsg(err.message);
-        } else {
-          setErrorMsg("Failed to load error logs.");
-        }
+        if (isAbortError(err)) return;
+        setErrorMsg(getErrorMessage(err, "Failed to load error logs."));
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
     },
-    [search, errorClassFilter]
+    [debouncedSearch, debouncedErrorClass]
   );
 
   useEffect(() => {
     setCurrentCursor(undefined);
-    loadErrors(undefined);
+    const controller = new AbortController();
+    void loadErrors(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadErrors]);
 
   const handleNextPage = () => {

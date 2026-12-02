@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
+import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
 import { AuditDetailDrawer } from "../AuditDetailDrawer";
 import styles from "./AuthEventsTableView.module.css";
@@ -36,6 +37,7 @@ export function AuthEventsTableView({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<AuditLogItem | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 300);
 
   const extractCursor = (urlStr: string | null): string | null => {
     if (!urlStr) return null;
@@ -48,36 +50,40 @@ export function AuthEventsTableView({
   };
 
   const loadEvents = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, signal?: AbortSignal) => {
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetchAuditLogs({
+        const params = {
           action: actionFilter.trim() || ALL_AUTH_ACTIONS,
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           start_date: startDate.trim() || undefined,
           end_date: endDate.trim() || undefined,
           cursor,
-        });
+        };
+        const res = signal
+          ? await fetchAuditLogs(params, { signal })
+          : await fetchAuditLogs(params);
         setEvents(res.results || []);
         setNextCursor(extractCursor(res.next));
         setPrevCursor(extractCursor(res.previous));
       } catch (err: unknown) {
-        if (err instanceof Error) {
-          setErrorMsg(err.message);
-        } else {
-          setErrorMsg("Failed to load authentication events.");
-        }
+        if (isAbortError(err)) return;
+        setErrorMsg(getErrorMessage(err, "Failed to load authentication events."));
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
     },
-    [search, actionFilter, startDate, endDate]
+    [debouncedSearch, actionFilter, startDate, endDate]
   );
 
   useEffect(() => {
     setCurrentCursor(undefined);
-    loadEvents();
+    const controller = new AbortController();
+    void loadEvents(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadEvents]);
 
   const handleNextPage = () => {

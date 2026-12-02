@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchRequestLogs } from "../../../api/logs";
+import { getErrorMessage, isAbortError } from "../../../api";
 import type { RequestLogItem } from "../../types";
 import styles from "./RequestsTableView.module.css";
 
@@ -29,6 +30,7 @@ export function RequestsTableView({
   const [currentCursor, setCurrentCursor] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 300);
 
   const extractCursor = (urlStr: string | null): string | null => {
     if (!urlStr) return null;
@@ -41,12 +43,12 @@ export function RequestsTableView({
   };
 
   const loadRequests = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, signal?: AbortSignal) => {
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const res = await fetchRequestLogs({
-          search: search.trim() || undefined,
+        const params = {
+          search: debouncedSearch.trim() || undefined,
           method: methodFilter || undefined,
           status_code: statusCodeFilter || undefined,
           status_class: statusClassFilter || undefined,
@@ -54,26 +56,30 @@ export function RequestsTableView({
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           cursor,
-        });
+        };
+        const res = signal
+          ? await fetchRequestLogs(params, { signal })
+          : await fetchRequestLogs(params);
         setRequests(res.results || []);
         setNextCursor(extractCursor(res.next));
         setPrevCursor(extractCursor(res.previous));
       } catch (err: unknown) {
-        if (err instanceof Error) {
-          setErrorMsg(err.message);
-        } else {
-          setErrorMsg("Failed to load request logs.");
-        }
+        if (isAbortError(err)) return;
+        setErrorMsg(getErrorMessage(err, "Failed to load request logs."));
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
     },
-    [search, methodFilter, statusCodeFilter, statusClassFilter, minDurationFilter, startDate, endDate]
+    [debouncedSearch, methodFilter, statusCodeFilter, statusClassFilter, minDurationFilter, startDate, endDate]
   );
 
   useEffect(() => {
     setCurrentCursor(undefined);
-    loadRequests(undefined);
+    const controller = new AbortController();
+    void loadRequests(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadRequests]);
 
   const handleNextPage = () => {

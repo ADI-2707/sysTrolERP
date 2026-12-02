@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, type TableColumn } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
+import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
 import { AuditDetailDrawer } from "../AuditDetailDrawer";
 import styles from "./AuditTableView.module.css";
@@ -29,6 +30,8 @@ export function AuditTableView({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedActor = useDebouncedValue(actorFilter, 300);
 
   const extractCursor = (urlStr: string | null): string | null => {
     if (!urlStr) return null;
@@ -41,38 +44,42 @@ export function AuditTableView({
   };
 
   const loadLogs = useCallback(
-    async (cursor?: string) => {
+    async (cursor?: string, signal?: AbortSignal) => {
       setIsLoading(true);
       setError(null);
       try {
-        const res = await fetchAuditLogs({
-          search: search.trim() || undefined,
+        const params = {
+          search: debouncedSearch.trim() || undefined,
           action: actionFilter || undefined,
-          actor: actorFilter.trim() || undefined,
+          actor: debouncedActor.trim() || undefined,
           entity_type: entityTypeFilter || undefined,
           start_date: startDate || undefined,
           end_date: endDate || undefined,
           cursor,
-        });
+        };
+        const res = signal
+          ? await fetchAuditLogs(params, { signal })
+          : await fetchAuditLogs(params);
         setLogs(res.results || []);
         setNextCursor(extractCursor(res.next));
         setPrevCursor(extractCursor(res.previous));
       } catch (err: unknown) {
-        if (err instanceof Error) {
-          setError(err.message);
-        } else {
-          setError("Failed to load audit logs.");
-        }
+        if (isAbortError(err)) return;
+        setError(getErrorMessage(err, "Failed to load audit logs."));
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
     },
-    [search, actionFilter, actorFilter, entityTypeFilter, startDate, endDate]
+    [debouncedSearch, actionFilter, debouncedActor, entityTypeFilter, startDate, endDate]
   );
 
   useEffect(() => {
     setCurrentCursor(undefined);
-    loadLogs(undefined);
+    const controller = new AbortController();
+    void loadLogs(undefined, controller.signal);
+    return () => controller.abort();
   }, [loadLogs]);
 
   const handleNextPage = () => {
