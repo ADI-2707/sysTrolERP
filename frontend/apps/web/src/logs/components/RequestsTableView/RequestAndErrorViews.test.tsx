@@ -76,6 +76,7 @@ describe("RequestsTableView", () => {
     render(<RequestsTableView />);
 
     expect(screen.getByTestId("requests-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("req-method-1")).toHaveTextContent("POST");
@@ -146,6 +147,7 @@ describe("ErrorsTableView and ErrorDetailDrawer", () => {
     render(<ErrorsTableView />);
 
     expect(screen.getByTestId("errors-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("error-class-10")).toHaveTextContent("ValidationError");

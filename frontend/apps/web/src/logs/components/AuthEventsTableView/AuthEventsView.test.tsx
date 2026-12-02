@@ -78,6 +78,7 @@ describe("AuthEventsTableView", () => {
     render(<AuthEventsTableView />);
 
     expect(screen.getByTestId("auth-events-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("auth-badge-101")).toBeInTheDocument();

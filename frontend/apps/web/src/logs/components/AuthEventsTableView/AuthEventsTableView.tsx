@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, IconShield, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, TableSkeleton, IconShield, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
@@ -181,9 +181,9 @@ export function AuthEventsTableView({
 
   return (
     <div className={styles.container} data-testid="auth-events-table-view">
-      {isLoading && (
-        <div className={styles.spinnerContainer} data-testid="auth-events-loading">
-          <Spinner size="lg" />
+      {isLoading && events.length === 0 && (
+        <div data-testid="auth-events-loading">
+          <TableSkeleton rows={6} columns={5} />
         </div>
       )}
 
@@ -221,8 +221,27 @@ export function AuthEventsTableView({
         />
       )}
 
-      {!isLoading && !errorMsg && events.length > 0 && (
-        <div className={styles.tableWrapper}>
+      {events.length > 0 && (
+        <div className={styles.tableWrapper} aria-busy={isLoading}>
+          {isLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="auth-events-refetching"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--space-2)",
+                padding: "var(--space-2) var(--space-4)",
+                fontSize: "var(--font-size-xs)",
+                color: "var(--color-neutral-60-text-muted)",
+                borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+              }}
+            >
+              <Spinner size="sm" />
+              <span>Updating authentication events...</span>
+            </div>
+          )}
           <Table<AuditLogItem>
             columns={columns}
             data={events}

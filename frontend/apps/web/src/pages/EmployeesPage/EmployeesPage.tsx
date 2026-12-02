@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, IconSearch, IconUsers, useDebouncedValue, useToast, type TableColumn } from "@systrol/ui";
+import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, Spinner, IconSearch, IconUsers, useDebouncedValue, useToast, type TableColumn } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { getErrorMessage, isAbortError } from "../../api";
 import {
@@ -492,10 +492,10 @@ export function EmployeesPage() {
         </div>
       )}
 
-      <div className={styles.tableCard} data-testid="employees-table-card">
-        {isLoading ? (
+      <div className={styles.tableCard} data-testid="employees-table-card" aria-busy={isLoading}>
+        {isLoading && employees.length === 0 ? (
           <div data-testid="employees-loading">
-            <TableSkeleton rows={8} columns={7} hasAvatar={true} />
+            <TableSkeleton rows={8} columns={9} hasAvatar={false} />
           </div>
         ) : employees.length === 0 ? (
           <div data-testid="employees-empty-state">
@@ -539,6 +539,25 @@ export function EmployeesPage() {
           </div>
         ) : (
           <>
+            {isLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="employees-refetching"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-2) var(--space-4)",
+                  fontSize: "var(--font-size-xs)",
+                  color: "var(--color-neutral-60-text-muted)",
+                  borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+                }}
+              >
+                <Spinner size="sm" />
+                <span>Updating employees...</span>
+              </div>
+            )}
             <Table
               data={employees}
               columns={columns}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, IconLogs, useDebouncedValue, type TableColumn } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, TableSkeleton, IconLogs, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
@@ -177,11 +177,10 @@ export function AuditTableView({
         </div>
       )}
 
-      <div className={styles.tableCard} data-testid="audit-table-card">
-        {isLoading ? (
-          <div className={styles.loadingContainer} data-testid="audit-loading">
-            <Spinner size="lg" />
-            <span>Loading audit records...</span>
+      <div className={styles.tableCard} data-testid="audit-table-card" aria-busy={isLoading}>
+        {isLoading && logs.length === 0 ? (
+          <div data-testid="audit-loading">
+            <TableSkeleton rows={6} columns={6} />
           </div>
         ) : logs.length === 0 ? (
           <div data-testid="audit-empty-state">
@@ -214,6 +213,25 @@ export function AuditTableView({
           </div>
         ) : (
           <>
+            {isLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="audit-refetching"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-2) var(--space-4)",
+                  fontSize: "var(--font-size-xs)",
+                  color: "var(--color-neutral-60-text-muted)",
+                  borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+                }}
+              >
+                <Spinner size="sm" />
+                <span>Updating audit records...</span>
+              </div>
+            )}
             <Table
               data={logs}
               columns={columns}

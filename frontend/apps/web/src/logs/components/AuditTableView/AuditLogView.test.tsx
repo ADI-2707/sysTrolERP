@@ -59,6 +59,7 @@ describe("AuditLogView", () => {
     render(<AuditTableView />);
 
     expect(screen.getByTestId("audit-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("audit-action-101")).toHaveTextContent("EMPLOYEE_UPDATE");

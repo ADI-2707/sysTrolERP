@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Button, Spinner, EmptyState, IconError, useDebouncedValue, type TableColumn } from "@systrol/ui";
+import { Table, Button, Spinner, EmptyState, TableSkeleton, IconError, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchErrorLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { ErrorLogItem } from "../../types";
@@ -164,11 +164,10 @@ export function ErrorsTableView({
         </div>
       )}
 
-      <div className={styles.tableCard} data-testid="errors-table-card">
-        {isLoading ? (
-          <div className={styles.loadingContainer} data-testid="errors-loading">
-            <Spinner size="lg" />
-            <span>Loading error logs...</span>
+      <div className={styles.tableCard} data-testid="errors-table-card" aria-busy={isLoading}>
+        {isLoading && errors.length === 0 ? (
+          <div data-testid="errors-loading">
+            <TableSkeleton rows={6} columns={6} />
           </div>
         ) : errors.length === 0 ? (
           <div data-testid="errors-empty-state">
@@ -201,6 +200,25 @@ export function ErrorsTableView({
           </div>
         ) : (
           <>
+            {isLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="errors-refetching"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-2) var(--space-4)",
+                  fontSize: "var(--font-size-xs)",
+                  color: "var(--color-neutral-60-text-muted)",
+                  borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+                }}
+              >
+                <Spinner size="sm" />
+                <span>Updating error logs...</span>
+              </div>
+            )}
             <Table
               data={errors}
               columns={columns}
