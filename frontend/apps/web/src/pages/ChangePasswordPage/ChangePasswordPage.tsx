@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, FormField, PasswordInput } from "@systrol/ui";
+import {
+  Button,
+  FormField,
+  PasswordInput,
+  formatCountdown,
+  useCooldownTimer,
+} from "@systrol/ui";
 import { useAuth } from "../../auth";
-import { apiClient, ApiClientError } from "../../api";
+import { apiClient, parseFormError } from "../../api";
 import styles from "./ChangePasswordPage.module.css";
 
 export function ChangePasswordPage() {
@@ -12,6 +18,7 @@ export function ChangePasswordPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const { cooldownSeconds, startCooldown } = useCooldownTimer();
 
   const { refreshUser } = useAuth();
   const navigate = useNavigate();
@@ -53,15 +60,16 @@ export function ChangePasswordPage() {
       await refreshUser();
       navigate("/", { replace: true });
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        if (err.fields && Object.keys(err.fields).length > 0) {
-          setFieldErrors(err.fields);
-        } else {
-          setGeneralError(err.message || "Failed to update password.");
-        }
-      } else {
-        setGeneralError("An unexpected error occurred. Please try again.");
+      const parsed = parseFormError(
+        err,
+        ["current_password", "new_password", "confirm_password"],
+        "Failed to update password."
+      );
+      if (parsed.retryAfterSeconds && parsed.retryAfterSeconds > 0) {
+        startCooldown(parsed.retryAfterSeconds);
       }
+      setFieldErrors(parsed.fieldErrors);
+      setGeneralError(parsed.generalError);
     } finally {
       setIsSubmitting(false);
     }
@@ -80,6 +88,12 @@ export function ChangePasswordPage() {
         {generalError && (
           <div role="alert" className={styles.alertError}>
             {generalError}
+            {cooldownSeconds > 0 && (
+              <span data-testid="password-cooldown-countdown">
+                {" "}
+                (Try again in {formatCountdown(cooldownSeconds)})
+              </span>
+            )}
           </div>
         )}
 
@@ -146,7 +160,13 @@ export function ChangePasswordPage() {
             variant="primary"
             size="lg"
             loading={isSubmitting}
-            disabled={isSubmitting || !currentPassword || !newPassword || !confirmPassword}
+            disabled={
+              isSubmitting ||
+              cooldownSeconds > 0 ||
+              !currentPassword ||
+              !newPassword ||
+              !confirmPassword
+            }
             className={styles.submitBtn}
           >
             Update Password &amp; Continue

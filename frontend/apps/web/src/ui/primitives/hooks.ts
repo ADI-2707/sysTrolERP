@@ -80,3 +80,36 @@ export function useMediaQuery(query: string): boolean {
 
   return matches;
 }
+
+export function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+export function useCooldownTimer(): {
+  cooldownSeconds: number;
+  startCooldown: (seconds?: number) => void;
+  clearCooldown: () => void;
+} {
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds > 0]);
+
+  const startCooldown = (seconds?: number) => {
+    if (seconds && seconds > 0) {
+      setCooldownSeconds(seconds);
+    }
+  };
+
+  const clearCooldown = () => setCooldownSeconds(0);
+
+  return { cooldownSeconds, startCooldown, clearCooldown };
+}

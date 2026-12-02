@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as authModule from "../../auth";
@@ -140,5 +140,53 @@ describe("ChangePasswordPage", () => {
     renderPage(true);
     expect(screen.getByRole("heading", { name: "Set New Password" })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Current Password/i)).toBeInTheDocument();
+  });
+
+  it("enforces Retry-After cooldown countdown and disables submit on 429", async () => {
+    vi.spyOn(apiClient, "post").mockRejectedValueOnce(
+      new ApiClientError(
+        429,
+        {
+          code: "throttled",
+          message: "Too many password change attempts.",
+        },
+        30
+      )
+    );
+
+    renderPage(false);
+
+    fireEvent.change(screen.getByLabelText(/^Current Password/i), {
+      target: { value: "oldpassword123" },
+    });
+    fireEvent.change(screen.getByLabelText(/^New Password/i), {
+      target: { value: "brandnewsecurepassword123" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Confirm New Password/i), {
+      target: { value: "brandnewsecurepassword123" },
+    });
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Update Password & Continue" }));
+      });
+
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent("Too many password change attempts.");
+      expect(screen.getByTestId("password-cooldown-countdown")).toHaveTextContent(
+        "(Try again in 0:30)"
+      );
+      expect(screen.getByRole("button", { name: "Update Password & Continue" })).toBeDisabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(30000);
+      });
+
+      expect(screen.queryByTestId("password-cooldown-countdown")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Update Password & Continue" })).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

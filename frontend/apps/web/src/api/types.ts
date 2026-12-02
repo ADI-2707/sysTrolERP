@@ -42,6 +42,51 @@ export function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+export interface ParsedFormError {
+  generalError: string | null;
+  fieldErrors: Record<string, string[]>;
+  retryAfterSeconds?: number;
+}
+
+export function parseFormError(
+  err: unknown,
+  knownFields: readonly string[],
+  fallbackMessage: string
+): ParsedFormError {
+  if (err instanceof ApiClientError) {
+    if (err.status === 429 || err.code === "throttled" || err.code === "account_locked") {
+      return {
+        generalError: getErrorMessage(
+          err,
+          "Too many requests. Please wait and try again."
+        ),
+        fieldErrors: {},
+        retryAfterSeconds: err.retryAfterSeconds,
+      };
+    }
+    const fieldKeys = Object.keys(err.fields || {});
+    if (fieldKeys.length > 0) {
+      const hasKnownField = knownFields.some((k) => Boolean(err.fields[k]?.length));
+      const hasNonFieldErrors = Boolean(err.fields.non_field_errors?.length);
+      return {
+        fieldErrors: err.fields,
+        generalError:
+          !hasKnownField || hasNonFieldErrors
+            ? getErrorMessage(err, fallbackMessage)
+            : null,
+      };
+    }
+    return {
+      fieldErrors: {},
+      generalError: getErrorMessage(err, fallbackMessage),
+    };
+  }
+  return {
+    fieldErrors: {},
+    generalError: getErrorMessage(err, fallbackMessage),
+  };
+}
+
 export interface RequestOptions {
   headers?: Record<string, string>;
   signal?: AbortSignal;

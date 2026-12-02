@@ -9,16 +9,12 @@ import {
   IconWarning,
   IconError,
   UiLock,
+  formatCountdown,
+  useCooldownTimer,
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { ApiClientError } from "../../api";
 import styles from "./LoginPage.module.css";
-
-function formatCountdown(totalSeconds: number): string {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = totalSeconds % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
-}
 
 export function LoginPage() {
   const [digits, setDigits] = useState<string[]>(["", "", "", ""]);
@@ -28,7 +24,11 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorType, setErrorType] = useState<"general" | "lockout" | "revoked" | null>(null);
-  const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
+  const {
+    cooldownSeconds: lockoutSeconds,
+    startCooldown: startLockout,
+    clearCooldown: clearLockout,
+  } = useCooldownTimer();
 
   const digit0Ref = useRef<HTMLInputElement>(null);
   const digit1Ref = useRef<HTMLInputElement>(null);
@@ -51,14 +51,6 @@ export function LoginPage() {
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (lockoutSeconds <= 0) return;
-    const timer = window.setInterval(() => {
-      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [lockoutSeconds > 0]);
 
   const handleDigitChange = (index: number, val: string) => {
     const cleaned = val.replace(/\D/g, "");
@@ -132,7 +124,7 @@ export function LoginPage() {
     setIsSubmitting(true);
     setErrorMessage(null);
     setErrorType(null);
-    setLockoutSeconds(0);
+    clearLockout();
 
     try {
       if (honeypot) {
@@ -145,9 +137,7 @@ export function LoginPage() {
       if (err instanceof ApiClientError) {
         if (err.status === 429 || err.code === "account_locked" || err.code === "throttled") {
           setErrorType("lockout");
-          if (err.retryAfterSeconds && err.retryAfterSeconds > 0) {
-            setLockoutSeconds(err.retryAfterSeconds);
-          }
+          startLockout(err.retryAfterSeconds);
           setErrorMessage(
             err.message ||
               "Too many failed login attempts. Account is temporarily locked."

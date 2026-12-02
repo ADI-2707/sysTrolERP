@@ -1,7 +1,14 @@
 import { useState, useMemo, type FormEvent } from "react";
-import { Button, FormField, PasswordInput, useToast } from "@systrol/ui";
+import {
+  Button,
+  FormField,
+  PasswordInput,
+  formatCountdown,
+  useCooldownTimer,
+  useToast,
+} from "@systrol/ui";
 import { useAuth } from "../../../auth";
-import { apiClient, ApiClientError } from "../../../api";
+import { apiClient, parseFormError } from "../../../api";
 import styles from "./ChangePasswordForm.module.css";
 
 export interface ChangePasswordFormProps {
@@ -16,6 +23,7 @@ export function ChangePasswordForm({ onSuccess, showTitle = true }: ChangePasswo
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const { cooldownSeconds, startCooldown } = useCooldownTimer();
 
   const { refreshUser } = useAuth();
   const { addToast } = useToast();
@@ -96,17 +104,16 @@ export function ChangePasswordForm({ onSuccess, showTitle = true }: ChangePasswo
       await refreshUser();
       onSuccess?.();
     } catch (err: unknown) {
-      if (err instanceof ApiClientError) {
-        if (err.fields && Object.keys(err.fields).length > 0) {
-          setFieldErrors(err.fields);
-        } else {
-          setGeneralError(err.message || "Failed to update password.");
-        }
-      } else if (err instanceof Error) {
-        setGeneralError(err.message);
-      } else {
-        setGeneralError("An unexpected error occurred. Please try again.");
+      const parsed = parseFormError(
+        err,
+        ["current_password", "new_password", "confirm_password"],
+        "Failed to update password."
+      );
+      if (parsed.retryAfterSeconds && parsed.retryAfterSeconds > 0) {
+        startCooldown(parsed.retryAfterSeconds);
       }
+      setFieldErrors(parsed.fieldErrors);
+      setGeneralError(parsed.generalError);
     } finally {
       setIsSubmitting(false);
     }
@@ -126,6 +133,12 @@ export function ChangePasswordForm({ onSuccess, showTitle = true }: ChangePasswo
       {generalError && (
         <div role="alert" className={styles.errorAlert} data-testid="change-password-error">
           {generalError}
+          {cooldownSeconds > 0 && (
+            <span data-testid="password-cooldown-countdown">
+              {" "}
+              (Try again in {formatCountdown(cooldownSeconds)})
+            </span>
+          )}
         </div>
       )}
 
@@ -257,7 +270,7 @@ export function ChangePasswordForm({ onSuccess, showTitle = true }: ChangePasswo
           type="submit"
           variant="primary"
           loading={isSubmitting}
-          disabled={isSubmitting || !allRulesSatisfied}
+          disabled={isSubmitting || cooldownSeconds > 0 || !allRulesSatisfied}
           className={styles.submitBtn}
           data-testid="submit-change-password-btn"
         >
