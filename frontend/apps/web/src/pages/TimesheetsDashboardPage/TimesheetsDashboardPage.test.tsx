@@ -1,6 +1,7 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TimesheetsDashboardPage } from "./TimesheetsDashboardPage";
+import { ApiClientError } from "../../api";
 import * as authModule from "../../auth";
 import * as timesheetsApi from "../../api/timesheets";
 import type {
@@ -269,5 +270,191 @@ describe("TimesheetsDashboardPage", () => {
       expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
       expect(timesheetsApi.fetchOwnTimesheet).not.toHaveBeenCalled();
     });
+  });
+
+  it("displays error banner with retry when initial timesheet load fails", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 2,
+        full_name: "Bob Employee",
+        email: "bob@systrol.com",
+        role: "EMPLOYEE",
+        employee_code: "0002",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isEmployee: true,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet)
+      .mockRejectedValueOnce(new Error("Server unavailable"))
+      .mockResolvedValueOnce(mockEmployeeTimesheet);
+
+    render(<TimesheetsDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("timesheets-error-banner")).toHaveTextContent("Server unavailable");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("timesheets-error-banner")).not.toBeInTheDocument();
+      expect(screen.getByText("Plant")).toBeInTheDocument();
+    });
+  });
+
+  it("surfaces conflict/validation error message when team approval fails", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+    vi.mocked(timesheetsApi.fetchAdminTimesheetDetail).mockResolvedValue({
+      id: 101,
+      employee: mockTeamTimesheets[0].employee,
+      week_start_date: "2026-11-23",
+      week_end_date: "2026-11-29",
+      status: "SUBMITTED",
+      can_approve: true,
+      can_return: true,
+      return_reason: null,
+      submitted_at: "2026-11-27T18:00:00Z",
+      approved_at: null,
+      approved_by_label: null,
+      returned_at: null,
+      returned_by_label: null,
+      days: ["2026-11-23"],
+      day_totals: { "2026-11-23": "40.00" },
+      day_regular: { "2026-11-23": "40.00" },
+      day_overtime: { "2026-11-23": "0.00" },
+      total_week_hours: "40.00",
+      total_regular_hours: "40.00",
+      total_overtime_hours: "0.00",
+      rows: [],
+    });
+    vi.mocked(timesheetsApi.approveTimesheet).mockRejectedValueOnce(
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "Validation failed.",
+        fields: { status: ["Cannot approve timesheet in status APPROVED."] },
+      })
+    );
+
+    render(<TimesheetsDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /Team Timesheets/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("review-btn-101")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("review-btn-101"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-approve-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("drawer-approve-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("timesheets-error-banner")).toHaveTextContent(
+        "Cannot approve timesheet in status APPROVED."
+      );
+    });
+  });
+
+  it("debounces team review search before fetching team timesheets", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 99,
+        employee_code: "ADM-1",
+        full_name: "Admin User",
+        role: "ADMIN",
+        email: "admin@systrol.com",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    vi.useFakeTimers();
+    try {
+      render(<TimesheetsDashboardPage />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+      const initialCalls = vi.mocked(timesheetsApi.fetchTeamTimesheets).mock.calls.length;
+      const searchInput = screen.getByTestId("search-employee-input");
+      fireEvent.change(searchInput, { target: { value: "A" } });
+      fireEvent.change(searchInput, { target: { value: "Al" } });
+      fireEvent.change(searchInput, { target: { value: "Alice" } });
+
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledTimes(initialCalls);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledTimes(initialCalls + 1);
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "Alice", page: 1 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

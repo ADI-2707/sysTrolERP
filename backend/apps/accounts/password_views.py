@@ -1,12 +1,13 @@
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils import timezone
 from rest_framework import permissions, serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.accounts.services import terminate_user_sessions
+from apps.core.throttling import DatabaseScopedRateThrottle
 
 
 class PasswordChangeSerializer(serializers.Serializer):
@@ -22,6 +23,8 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 class PasswordChangeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "password_change"
 
     def post(self, request):
         serializer = PasswordChangeSerializer(data=request.data)
@@ -44,19 +47,7 @@ class PasswordChangeView(APIView):
         user.save(update_fields=["password", "must_change_password"])
 
         current_key = getattr(request.session, "session_key", None)
-        user_id_str = str(user.id)
-        now = timezone.now()
-        sessions_to_delete = []
-        for s in Session.objects.filter(expire_date__gte=now):
-            if current_key and s.session_key == current_key:
-                continue
-            try:
-                if s.get_decoded().get("_auth_user_id") == user_id_str:
-                    sessions_to_delete.append(s.session_key)
-            except Exception:
-                pass
-        if sessions_to_delete:
-            Session.objects.filter(session_key__in=sessions_to_delete).delete()
+        terminate_user_sessions(user, exclude_session_key=current_key)
 
         update_session_auth_hash(request, user)
 

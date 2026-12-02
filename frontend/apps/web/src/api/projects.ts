@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "./types";
+import type { PaginatedResponse, RequestOptions } from "./types";
 import type {
   ProjectListItem,
   ProjectDetailData,
@@ -35,7 +35,8 @@ export interface EmployeeSummary {
 }
 
 export async function fetchProjects(
-  params?: ProjectListParams
+  params?: ProjectListParams,
+  options?: RequestOptions
 ): Promise<PaginatedResponse<ProjectListItem>> {
   const queryParams = new URLSearchParams();
   if (params?.search) queryParams.set("search", params.search);
@@ -47,7 +48,7 @@ export async function fetchProjects(
   if (params?.page_size) queryParams.set("page_size", String(params.page_size));
 
   const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
-  return apiClient.get<PaginatedResponse<ProjectListItem>>(`/api/projects/${query}`);
+  return apiClient.get<PaginatedResponse<ProjectListItem>>(`/api/projects/${query}`, options);
 }
 
 export async function createProject(
@@ -56,13 +57,11 @@ export async function createProject(
   return apiClient.post<ProjectListItem>("/api/projects/", payload);
 }
 
-export async function fetchActiveEmployees(): Promise<PaginatedResponse<EmployeeSummary>> {
-  return apiClient.get<PaginatedResponse<EmployeeSummary>>("/api/employees/?is_active=true");
-}
-
 export interface AssignmentMatrixParams {
   page?: number;
   page_size?: number;
+  project_page?: number;
+  project_page_size?: number;
   employee_search?: string;
   project_search?: string;
 }
@@ -79,15 +78,18 @@ export async function fetchEmployeeLookup(
 }
 
 export async function fetchAssignmentMatrix(
-  params?: AssignmentMatrixParams
+  params?: AssignmentMatrixParams,
+  options?: RequestOptions
 ): Promise<AssignmentMatrixData> {
   const queryParams = new URLSearchParams();
   if (params?.page) queryParams.set("page", String(params.page));
   if (params?.page_size) queryParams.set("page_size", String(params.page_size));
+  if (params?.project_page) queryParams.set("project_page", String(params.project_page));
+  if (params?.project_page_size) queryParams.set("project_page_size", String(params.project_page_size));
   if (params?.employee_search) queryParams.set("employee_search", params.employee_search);
   if (params?.project_search) queryParams.set("project_search", params.project_search);
   const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
-  return apiClient.get<AssignmentMatrixData>(`/api/projects/matrix/${query}`);
+  return apiClient.get<AssignmentMatrixData>(`/api/projects/matrix/${query}`, options);
 }
 
 export async function fetchProjectDetail(

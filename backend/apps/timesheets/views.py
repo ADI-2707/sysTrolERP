@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal, IsSuper
 from apps.core.pagination import StandardPageNumberPagination
+from apps.core.throttling import DatabaseScopedRateThrottle
 from apps.core.timezone import company_today
 from apps.projects.models import Project, ProjectAssignment
 from apps.timesheets.models import Timesheet, TimesheetPolicy, TimesheetRow, TimesheetWeekStatus
@@ -127,6 +128,8 @@ class OwnTimesheetCellView(APIView):
 
 class OwnTimesheetBulkCellsView(APIView):
     permission_classes = [IsAuthenticatedPrincipal]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "bulk_write"
 
     def post(self, request):
         serializer = BulkCellSaveSerializer(data=request.data)
@@ -275,6 +278,8 @@ class TimesheetReturnView(APIView):
 
 class SuperAdminTimesheetOverrideView(APIView):
     permission_classes = [IsSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def put(self, request, pk):
         serializer = SuperAdminOverrideSerializer(data=request.data)
@@ -294,6 +299,8 @@ class SuperAdminTimesheetOverrideView(APIView):
 
 class SiteDiaryExportView(APIView):
     permission_classes = [IsAuthenticatedPrincipal]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "export"
 
     def perform_content_negotiation(self, request, force=False):
         renderers = self.get_renderers()

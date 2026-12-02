@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "@systrol/ui";
-import { useAuth, type UserRole } from "../auth";
+import { hasSessionHint, useAuth, type UserRole } from "../auth";
 import { ForbiddenPage } from "../pages/ForbiddenPage";
 
 export function RequireAuth() {
@@ -8,6 +8,9 @@ export function RequireAuth() {
   const location = useLocation();
 
   if (isLoading) {
+    if (location.pathname === "/" && !hasSessionHint()) {
+      return <Navigate to="/login" state={{ from: location }} replace />;
+    }
     return (
       <div
         data-testid="auth-loading"
@@ -52,7 +55,7 @@ export function RequireAnonymous() {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  if (isLoading && hasSessionHint()) {
     return (
       <div
         data-testid="auth-loading"

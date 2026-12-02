@@ -9,6 +9,8 @@ import {
   IconWarning,
   IconError,
   UiLock,
+  formatCountdown,
+  useCooldownTimer,
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { ApiClientError } from "../../api";
@@ -22,6 +24,11 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorType, setErrorType] = useState<"general" | "lockout" | "revoked" | null>(null);
+  const {
+    cooldownSeconds: lockoutSeconds,
+    startCooldown: startLockout,
+    clearCooldown: clearLockout,
+  } = useCooldownTimer();
 
   const digit0Ref = useRef<HTMLInputElement>(null);
   const digit1Ref = useRef<HTMLInputElement>(null);
@@ -117,6 +124,7 @@ export function LoginPage() {
     setIsSubmitting(true);
     setErrorMessage(null);
     setErrorType(null);
+    clearLockout();
 
     try {
       if (honeypot) {
@@ -127,8 +135,9 @@ export function LoginPage() {
       navigate(fromPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {
-        if (err.status === 429 || err.code === "account_locked") {
+        if (err.status === 429 || err.code === "account_locked" || err.code === "throttled") {
           setErrorType("lockout");
+          startLockout(err.retryAfterSeconds);
           setErrorMessage(
             err.message ||
               "Too many failed login attempts. Account is temporarily locked."
@@ -196,6 +205,12 @@ export function LoginPage() {
                     {errorType === "revoked" && "Access Revoked: "}
                   </strong>
                   {errorMessage}
+                  {errorType === "lockout" && lockoutSeconds > 0 && (
+                    <span data-testid="lockout-countdown">
+                      {" "}
+                      (Try again in {formatCountdown(lockoutSeconds)})
+                    </span>
+                  )}
                 </span>
               </div>
             )}
@@ -281,7 +296,7 @@ export function LoginPage() {
                 type="submit"
                 variant="primary"
                 loading={isSubmitting}
-                disabled={isSubmitting}
+                disabled={isSubmitting || lockoutSeconds > 0}
                 rightIcon={<IconArrowRight size={16} />}
                 className={styles.submitBtn}
                 data-testid="login-submit-btn"

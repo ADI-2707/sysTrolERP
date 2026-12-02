@@ -35,7 +35,6 @@ vi.mock("../../api/projects", () => ({
   deleteSubStep: vi.fn(),
   addProjectMember: vi.fn(),
   removeProjectMember: vi.fn(),
-  fetchActiveEmployees: vi.fn(),
   fetchAssignmentMatrix: vi.fn(),
 }));
 
@@ -187,12 +186,6 @@ describe("ProjectsFlows", () => {
       next: null,
       previous: null,
       results: mockProjectsList,
-    });
-    vi.mocked(projectsApi.fetchActiveEmployees).mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [{ id: 20, employee_code: "SYS-020", full_name: "Alice Engineer" }],
     });
     vi.mocked(projectsApi.createProject).mockResolvedValue({
       id: 3,

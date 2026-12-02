@@ -482,29 +482,35 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
   });
 
   it("ensures current week preset never sets end date earlier than week start date", () => {
-    const mondayTimesheet: TimesheetData = {
-      ...mockTimesheet,
-      week_start_date: "2026-11-30",
-      week_end_date: "2026-12-06",
-    };
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T10:00:00"));
+    try {
+      const mondayTimesheet: TimesheetData = {
+        ...mockTimesheet,
+        week_start_date: "2026-11-30",
+        week_end_date: "2026-12-06",
+      };
 
-    render(
-      <TimesheetGrid
-        timesheet={mondayTimesheet}
-        onExportSiteDiary={vi.fn()}
-      />
-    );
+      render(
+        <TimesheetGrid
+          timesheet={mondayTimesheet}
+          onExportSiteDiary={vi.fn()}
+        />
+      );
 
-    fireEvent.click(screen.getByTestId("open-export-diary-modal-btn"));
+      fireEvent.click(screen.getByTestId("open-export-diary-modal-btn"));
 
-    const startDateInput = screen.getByTestId("range-start-date") as HTMLInputElement;
-    const endDateInput = screen.getByTestId("range-end-date") as HTMLInputElement;
+      const startDateInput = screen.getByTestId("range-start-date") as HTMLInputElement;
+      const endDateInput = screen.getByTestId("range-end-date") as HTMLInputElement;
 
-    expect(startDateInput.value).toBe("2026-11-30");
-    expect(endDateInput.value).toBe("2026-11-30");
-    expect(new Date(endDateInput.value).getTime()).toBeGreaterThanOrEqual(new Date(startDateInput.value).getTime());
-    expect(screen.queryByTestId("range-date-error")).not.toBeInTheDocument();
-    expect(screen.getByTestId("confirm-download-diary-btn")).not.toBeDisabled();
+      expect(startDateInput.value).toBe("2026-11-30");
+      expect(endDateInput.value).toBe("2026-11-30");
+      expect(new Date(endDateInput.value).getTime()).toBeGreaterThanOrEqual(new Date(startDateInput.value).getTime());
+      expect(screen.queryByTestId("range-date-error")).not.toBeInTheDocument();
+      expect(screen.getByTestId("confirm-download-diary-btn")).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("displays specific field-level validation errors from ApiClientError on export failure", async () => {

@@ -1,11 +1,11 @@
 import secrets
-import time
 
 from django.conf import settings
 from django.contrib.auth import login, logout
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import permissions, status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
@@ -17,20 +17,23 @@ from apps.accounts.services import (
     evaluate_login_security,
     get_device_id_from_request,
     record_login_attempt,
+    register_user_session,
+    remove_user_session,
 )
 from apps.audit import services as audit_services
+from apps.core.network import resolve_client_ip
+from apps.core.throttling import DatabaseScopedRateThrottle
 
 
 def get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "127.0.0.1")
+    return resolve_client_ip(request.META)
 
 
 class CsrfCookieView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "csrf"
 
     @method_decorator(ensure_csrf_cookie)
     def get(self, request):
@@ -47,9 +50,12 @@ class CsrfCookieView(APIView):
         return resp
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "login"
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -57,9 +63,7 @@ class LoginView(APIView):
 
         identifier = serializer.validated_data["identifier"]
         password = serializer.validated_data["password"]
-        incoming_dev_id = serializer.validated_data.get("device_id") or get_device_id_from_request(
-            request
-        )
+        incoming_dev_id = get_device_id_from_request(request)
         company_tax_id = serializer.validated_data.get("company_tax_id", "")
         ip_address = get_client_ip(request)
 
@@ -132,11 +136,6 @@ class LoginView(APIView):
             )
             return resp
 
-        if eval_result["action"] == "tarpit":
-            tarpit_duration = eval_result.get("tarpit", 2.0)
-            if tarpit_duration > 0:
-                time.sleep(tarpit_duration)
-
         try:
             principal = authenticate_principal(identifier, password)
         except AuthenticationFailed:
@@ -173,7 +172,17 @@ class LoginView(APIView):
         )
 
         login(request, principal)
+        now_ts = int(timezone.now().timestamp())
+        request.session["session_created_at"] = now_ts
+        request.session["session_last_activity_at"] = now_ts
         request.session.modified = True
+        request.session.save()
+        register_user_session(
+            principal,
+            request.session.session_key,
+            ip_address=ip_address,
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
         data = UserMeSerializer(principal).data
         resp = Response(data, status=status.HTTP_200_OK)
         resp.set_cookie(
@@ -199,9 +208,11 @@ class LogoutView(APIView):
             summary=f"User {request.user} logged out.",
             request=request,
         )
+        session_key = getattr(getattr(request, "session", None), "session_key", None)
         logout(request)
         if hasattr(request, "session"):
             request.session.flush()
+        remove_user_session(session_key)
         return Response({"message": "Successfully logged out."}, status=status.HTTP_200_OK)
 
 

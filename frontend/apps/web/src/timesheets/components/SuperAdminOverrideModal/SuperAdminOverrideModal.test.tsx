@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
+import { ApiClientError } from "../../../api";
 import { SuperAdminOverrideModal } from "./SuperAdminOverrideModal";
 
 describe("SuperAdminOverrideModal", () => {
@@ -86,5 +87,39 @@ describe("SuperAdminOverrideModal", () => {
     expect(screen.queryByRole("option", { name: /OPEN/ })).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: /APPROVED/ })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /RETURNED/ })).toBeInTheDocument();
+  });
+
+  it("displays conflict message when onConfirm rejects", async () => {
+    const handleConfirm = vi.fn().mockRejectedValueOnce(
+      new ApiClientError(409, {
+        code: "conflict",
+        message: "Cannot override closed payroll week.",
+        fields: {},
+      })
+    );
+    const handleClose = vi.fn();
+
+    render(
+      <SuperAdminOverrideModal
+        isOpen={true}
+        onClose={handleClose}
+        onConfirm={handleConfirm}
+        employeeName="John Engineer"
+        weekRange="Nov 23 - Nov 29"
+        currentStatus="OPEN"
+      />
+    );
+
+    fireEvent.change(screen.getByTestId("override-reason-textarea"), {
+      target: { value: "Attempting override on closed week." },
+    });
+    fireEvent.click(screen.getByTestId("confirm-override-button"));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Cannot override closed payroll week."
+      );
+    });
+    expect(handleClose).not.toHaveBeenCalled();
   });
 });

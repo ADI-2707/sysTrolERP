@@ -6,6 +6,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiClientError } from "../api";
+import { setSessionHint } from "./sessionHint";
 import type { AuthContextValue, CurrentUser } from "./types";
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -25,9 +26,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     queryKey: ["auth", "me"],
     queryFn: async () => {
       try {
-        return await apiClient.get<CurrentUser>("/api/auth/me/");
+        const me = await apiClient.get<CurrentUser>("/api/auth/me/");
+        setSessionHint(Boolean(me));
+        return me;
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
+          setSessionHint(false);
           return null;
         }
         throw err;
@@ -39,6 +43,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   useEffect(() => {
     const unsubscribe = apiClient.onUnauthorized(() => {
+      setSessionHint(false);
       queryClient.setQueryData(["auth", "me"], null);
     });
     return unsubscribe;
@@ -55,6 +60,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       ...(companyTaxId ? { company_tax_id: companyTaxId } : {}),
     });
     const freshUser = await apiClient.get<CurrentUser>("/api/auth/me/");
+    setSessionHint(true);
     queryClient.setQueryData(["auth", "me"], freshUser);
     return freshUser;
   };
@@ -63,6 +69,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await apiClient.post("/api/auth/logout/");
     } finally {
+      setSessionHint(false);
       apiClient.clearCsrfToken();
       queryClient.setQueryData(["auth", "me"], null);
       queryClient.clear();

@@ -123,3 +123,27 @@ class LoginAttempt(models.Model):
     def __str__(self):
         status_label = "Success" if self.successful else "Failed"
         return f"{self.identifier} ({self.ip_address}) - {status_label}"
+
+
+class UserSession(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="active_sessions",
+    )
+    session_key = models.CharField(max_length=40, unique=True, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=512, blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now)
+    last_activity_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        verbose_name = "User Session"
+        verbose_name_plural = "User Sessions"
+        ordering = ["-last_activity_at"]
+        indexes = [
+            models.Index(fields=["user", "-last_activity_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.employee_code} ({self.session_key[:8]})"

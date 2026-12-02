@@ -2,6 +2,7 @@ import csv
 import gzip
 import io
 
+from django.conf import settings
 from django.http import StreamingHttpResponse
 from rest_framework.views import APIView
 
@@ -9,6 +10,7 @@ from apps.accounts.permissions import IsAdminOrSuper
 from apps.audit.pagination import AuditCursorPagination
 from apps.audit.selectors import query_audit_logs
 from apps.audit.serializers import AuditLogSerializer
+from apps.core.throttling import DatabaseScopedRateThrottle
 
 
 class EchoWriter:
@@ -82,6 +84,8 @@ class AuditLogListView(APIView):
 
 class AuditLogExportView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "export"
 
     def get(self, request):
         qs = query_audit_logs(
@@ -95,12 +99,15 @@ class AuditLogExportView(APIView):
             search=request.query_params.get("search", ""),
         )
 
+        max_rows = max(1, int(getattr(settings, "AUDIT_EXPORT_MAX_ROWS", 50000)))
+        bounded_qs = qs[:max_rows]
+
         use_gzip = (
             request.query_params.get("gzip", "").lower() in ("true", "1")
             or "gzip" in request.headers.get("Accept-Encoding", "").lower()
         )
 
-        gen = csv_generator(qs)
+        gen = csv_generator(bounded_qs)
 
         if use_gzip:
             response = StreamingHttpResponse(
@@ -116,4 +123,5 @@ class AuditLogExportView(APIView):
             )
             response["Content-Disposition"] = 'attachment; filename="audit_logs.csv"'
 
+        response["X-Export-Max-Rows"] = str(max_rows)
         return response

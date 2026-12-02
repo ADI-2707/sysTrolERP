@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { AuditTableView } from "./AuditTableView";
 import * as logsApi from "../../../api/logs";
 import type { AuditLogItem } from "../../types";
@@ -182,5 +182,42 @@ describe("AuditLogView", () => {
     await waitFor(() => {
       expect(screen.getByTestId("audit-action-101")).toBeInTheDocument();
     });
+  });
+
+  it("debounces search and actor filter updates before fetching audit logs", async () => {
+    vi.mocked(logsApi.fetchAuditLogs).mockResolvedValue({
+      next: null,
+      previous: null,
+      results: mockAuditLogs,
+    });
+
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<AuditTableView search="" actorFilter="" />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(1);
+
+      rerender(<AuditTableView search="EMP" actorFilter="adm" />);
+      rerender(<AuditTableView search="EMPLOYEE" actorFilter="admin" />);
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(logsApi.fetchAuditLogs).toHaveBeenCalledTimes(2);
+      expect(logsApi.fetchAuditLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "EMPLOYEE", actor: "admin" }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

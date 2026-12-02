@@ -1,6 +1,7 @@
 import gzip
 
 import pytest
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
@@ -77,3 +78,32 @@ def test_streaming_csv_export():
     decompressed = gzip.decompress(gz_bytes).decode("utf-8")
     assert "id,timestamp,actor_kind" in decompressed
     assert "EXPORT_TEST_ACTION" in decompressed
+
+
+@pytest.mark.django_db
+@override_settings(AUDIT_EXPORT_MAX_ROWS=2)
+def test_streaming_csv_export_respects_max_rows_cap():
+    admin = User.objects.create_user(
+        employee_code="SYS-0010",
+        email="admincap@example.com",
+        full_name="Admin Cap",
+        role=UserRole.ADMIN,
+        password="ValidPassword123!",
+    )
+    for idx in range(5):
+        audit_services.record(
+            action=f"CAP_ACTION_{idx}",
+            actor=admin,
+            entity_type="Project",
+            entity_id=str(idx),
+            summary=f"Record {idx}",
+        )
+
+    client = APIClient()
+    client.force_login(admin)
+    res = client.get("/api/audit/logs/export/")
+    assert res.status_code == 200
+    assert res["X-Export-Max-Rows"] == "2"
+
+    lines = b"".join(res.streaming_content).decode("utf-8").strip().splitlines()
+    assert len(lines) == 3

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as authModule from "../../auth";
@@ -219,5 +219,47 @@ describe("LoginPage", () => {
       expect(screen.getByTestId("banner-lockout")).toBeInTheDocument();
       expect(screen.getByText(/Account is temporarily locked for 2 minutes/i)).toBeInTheDocument();
     });
+  });
+
+  it("displays live Retry-After countdown and disables submit until expiry", async () => {
+    vi.useFakeTimers();
+    try {
+      mockLogin.mockRejectedValueOnce(
+        new ApiClientError(
+          429,
+          {
+            code: "account_locked",
+            message: "Too many failed login attempts.",
+          },
+          3
+        )
+      );
+
+      renderLoginPage();
+      fillEmployeeCode("0001");
+      fireEvent.change(screen.getByLabelText(/^Password/i), {
+        target: { value: "wrongpassword" },
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+      });
+
+      expect(screen.getByTestId("lockout-countdown")).toHaveTextContent("(Try again in 0:03)");
+      expect(screen.getByTestId("login-submit-btn")).toBeDisabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId("lockout-countdown")).toHaveTextContent("(Try again in 0:02)");
+
+      await act(async () => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.queryByTestId("lockout-countdown")).not.toBeInTheDocument();
+      expect(screen.getByTestId("login-submit-btn")).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

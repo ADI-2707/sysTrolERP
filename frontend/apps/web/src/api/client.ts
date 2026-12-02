@@ -1,6 +1,11 @@
 import { ApiClientError, type ApiErrorEnvelope, type RequestOptions } from "./types";
 
-type UnauthorizedListener = () => void;
+export interface UnauthorizedDetail {
+  code?: string;
+  message?: string;
+}
+
+type UnauthorizedListener = (detail?: UnauthorizedDetail) => void;
 
 class ApiClient {
   private unauthorizedListeners: Set<UnauthorizedListener> = new Set();
@@ -13,10 +18,10 @@ class ApiClient {
     };
   }
 
-  private notifyUnauthorized(): void {
+  private notifyUnauthorized(detail?: UnauthorizedDetail): void {
     for (const listener of this.unauthorizedListeners) {
       try {
-        listener();
+        listener(detail);
       } catch {}
     }
   }
@@ -31,17 +36,8 @@ class ApiClient {
     return match ? decodeURIComponent(match[1]) : null;
   }
 
-  public async getCsrfToken(): Promise<string | null> {
-    const fromCookie = this.getCookie("csrftoken");
-    if (fromCookie) {
-      this.csrfToken = fromCookie;
-      return fromCookie;
-    }
-
-    if (this.csrfToken) {
-      return this.csrfToken;
-    }
-
+  public async refreshCsrfToken(): Promise<string | null> {
+    this.clearCsrfToken();
     try {
       const res = await fetch("/api/auth/csrf/", {
         method: "GET",
@@ -58,6 +54,50 @@ class ApiClient {
     } catch {}
 
     return this.getCookie("csrftoken");
+  }
+
+  public async getCsrfToken(): Promise<string | null> {
+    const fromCookie = this.getCookie("csrftoken");
+    if (fromCookie) {
+      this.csrfToken = fromCookie;
+      return fromCookie;
+    }
+
+    if (this.csrfToken) {
+      return this.csrfToken;
+    }
+
+    return this.refreshCsrfToken();
+  }
+
+  private async parseErrorEnvelope(
+    response: Response,
+    fallbackMessage?: string
+  ): Promise<ApiErrorEnvelope> {
+    try {
+      return (await response.json()) as ApiErrorEnvelope;
+    } catch {
+      return {
+        code: `http_${response.status}`,
+        message: fallbackMessage || response.statusText || "Request failed",
+        fields: {},
+      };
+    }
+  }
+
+  private parseRetryAfter(response: Response): number | undefined {
+    const raw = response.headers?.get("Retry-After");
+    if (!raw) return undefined;
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+    const dateMs = Date.parse(raw);
+    if (Number.isFinite(dateMs)) {
+      const diffSec = Math.ceil((dateMs - Date.now()) / 1000);
+      return diffSec > 0 ? diffSec : undefined;
+    }
+    return undefined;
   }
 
   private buildUrl(path: string, params?: RequestOptions["params"]): string {
@@ -77,7 +117,9 @@ class ApiClient {
     path: string,
     method: string,
     body?: unknown,
-    options: RequestOptions = {}
+    options: RequestOptions = {},
+    hasRetriedCsrf = false,
+    csrfOverride?: string
   ): Promise<T> {
     const url = this.buildUrl(path, options.params);
     const headers: Record<string, string> = {
@@ -92,7 +134,7 @@ class ApiClient {
 
     const isMutative = ["POST", "PUT", "PATCH", "DELETE"].includes(method.toUpperCase());
     if (isMutative) {
-      const token = await this.getCsrfToken();
+      const token = csrfOverride ?? (await this.getCsrfToken());
       if (token) {
         headers["X-CSRFToken"] = token;
       }
@@ -116,21 +158,23 @@ class ApiClient {
       signal: options.signal,
     });
 
-    if (response.status === 401) {
-      this.notifyUnauthorized();
-    }
-
     if (!response.ok) {
-      let envelope: ApiErrorEnvelope;
-      try {
-        envelope = (await response.json()) as ApiErrorEnvelope;
-      } catch {
-        envelope = {
-          code: `http_${response.status}`,
-          message: response.statusText || "Request failed",
-        };
+      const envelope = await this.parseErrorEnvelope(response);
+      if (response.status === 401) {
+        this.notifyUnauthorized({ code: envelope.code, message: envelope.message });
       }
-      throw new ApiClientError(response.status, envelope);
+      if (
+        isMutative &&
+        response.status === 403 &&
+        !hasRetriedCsrf &&
+        (envelope.code === "csrf_failed" || envelope.message.toLowerCase().includes("csrf"))
+      ) {
+        const freshToken = await this.refreshCsrfToken();
+        if (freshToken) {
+          return this.request<T>(path, method, body, options, true, freshToken);
+        }
+      }
+      throw new ApiClientError(response.status, envelope, this.parseRetryAfter(response));
     }
 
     if (response.status === 204) {
@@ -161,22 +205,15 @@ class ApiClient {
       signal: options.signal,
     });
 
-    if (response.status === 401) {
-      this.notifyUnauthorized();
-    }
-
     if (!response.ok) {
-      let envelope: ApiErrorEnvelope;
-      try {
-        envelope = (await response.json()) as ApiErrorEnvelope;
-      } catch {
-        envelope = {
-          code: "error",
-          message: `Request failed with status ${response.status}`,
-          fields: {},
-        };
+      const envelope = await this.parseErrorEnvelope(
+        response,
+        `Request failed with status ${response.status}`
+      );
+      if (response.status === 401) {
+        this.notifyUnauthorized({ code: envelope.code, message: envelope.message });
       }
-      throw new ApiClientError(response.status, envelope);
+      throw new ApiClientError(response.status, envelope, this.parseRetryAfter(response));
     }
 
     let filename = "download";

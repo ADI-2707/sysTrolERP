@@ -98,6 +98,10 @@ export function ToastProvider({ children, maxVisible = 5 }: ToastProviderProps) 
   );
 }
 
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
+}
+
 export function useToast(): ToastContextValue {
   const ctx = useContext(ToastContext);
   if (!ctx) {

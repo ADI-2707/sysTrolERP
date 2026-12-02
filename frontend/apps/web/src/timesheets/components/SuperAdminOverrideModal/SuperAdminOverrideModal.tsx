@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, type FormEvent } from "react";
 import { Modal, Button } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import type { TimesheetStatus } from "../../types";
 import styles from "./SuperAdminOverrideModal.module.css";
 
@@ -61,11 +62,7 @@ export function SuperAdminOverrideModal({
       await onConfirm({ reason: trimmed, status: newStatus });
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to apply override.");
-      }
+      setError(getErrorMessage(err, "Failed to apply override."));
     }
   };
 

@@ -33,3 +33,10 @@ def test_prod_settings_security_configuration():
     assert prod.CSRF_COOKIE_SECURE is True
     assert prod.CSRF_COOKIE_SAMESITE == "Lax"
     assert prod.SECURE_PROXY_SSL_HEADER == ("HTTP_X_FORWARDED_PROTO", "https")
+    assert prod.SESSION_IDLE_TIMEOUT_SECONDS == 3600
+    assert prod.SESSION_ABSOLUTE_TIMEOUT_SECONDS == 86400
+    assert prod.SESSION_COOKIE_AGE == 86400
+    assert prod.SESSION_SAVE_EVERY_REQUEST is False
+    assert prod.TRUSTED_PROXY_COUNT >= 1
+    assert "django.middleware.gzip.GZipMiddleware" in prod.MIDDLEWARE
+    assert "apps.accounts.middleware.SessionTimeoutMiddleware" in prod.MIDDLEWARE

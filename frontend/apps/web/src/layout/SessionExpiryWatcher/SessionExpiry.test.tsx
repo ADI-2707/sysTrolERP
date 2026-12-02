@@ -89,4 +89,42 @@ describe("SessionExpiry and Dynamic Topbar", () => {
       expect(screen.getByText("Your session has expired. Please sign in again.")).toBeInTheDocument();
     });
   });
+
+  it("triggers revocation toast when 401 reports account_revoked", async () => {
+    let unauthorizedCallback: ((detail?: { code?: string; message?: string }) => void) | null = null;
+    vi.spyOn(apiClient, "onUnauthorized").mockImplementation((cb) => {
+      unauthorizedCallback = cb;
+      return () => {
+        unauthorizedCallback = null;
+      };
+    });
+
+    render(
+      <ThemeProvider>
+        <ToastProvider>
+          <MemoryRouter initialEntries={["/timesheets"]}>
+            <SessionExpiryWatcher />
+            <Routes>
+              <Route path="/timesheets" element={<div>Timesheets Workspace</div>} />
+              <Route path="/login" element={<div>Login Screen</div>} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </ThemeProvider>
+    );
+
+    act(() => {
+      unauthorizedCallback?.({
+        code: "account_revoked",
+        message: "User account has been revoked.",
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Login Screen")).toBeInTheDocument();
+      expect(
+        screen.getByText("Your account access has been revoked. Please contact your administrator.")
+      ).toBeInTheDocument();
+    });
+  });
 });

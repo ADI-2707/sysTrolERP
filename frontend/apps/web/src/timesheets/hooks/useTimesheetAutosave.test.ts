@@ -2,6 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useTimesheetAutosave } from "./useTimesheetAutosave";
 import * as timesheetApi from "../../api/timesheets";
+import { ApiClientError } from "../../api";
 import type { TimesheetData } from "../types";
 
 vi.mock("../../api/timesheets", () => ({
@@ -154,5 +155,33 @@ describe("useTimesheetAutosave", () => {
     expect(rolledBackEntry.hours).toBe("8.00");
     expect(result.current.timesheet.day_totals["2026-11-23"]).toBe("8.00");
     expect(result.current.timesheet.day_overtime["2026-11-23"]).toBe("0.00");
+  });
+
+  it("passes unwrapped field validation message to onSaveError when upsertCell rejects", async () => {
+    vi.mocked(timesheetApi.upsertCell).mockRejectedValueOnce(
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "Validation failed.",
+        fields: { hours: ["Total daily hours cannot exceed 24.00."] },
+      })
+    );
+    const onError = vi.fn();
+
+    const { result } = renderHook(() =>
+      useTimesheetAutosave(initialData, { debounceMs: 200, onSaveError: onError })
+    );
+
+    act(() => {
+      result.current.updateCell(100, "2026-11-23", "18.00");
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(result.current.cellStatuses["100:2026-11-23"]).toBe("error");
+    expect(result.current.globalStatus).toBe("error");
+    expect(result.current.errorMessage).toBe("Total daily hours cannot exceed 24.00.");
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });

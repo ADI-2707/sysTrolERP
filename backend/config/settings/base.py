@@ -9,11 +9,6 @@ env = environ.Env(
     SECRET_KEY=(str, "django-insecure-systrol-erp-default-key-change-in-production"),
     DATABASE_URL=(str, f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
     COMPANY_TIMEZONE=(str, "Asia/Kolkata"),
-    SUPER_ADMIN_USERNAME=(str, "9999"),
-    SUPER_ADMIN_PASSWORD_HASH=(
-        str,
-        "argon2$argon2id$v=19$m=102400,t=2,p=8$WkllcHJ0eXJTRDdvcGtPY0FHWmY4dQ$grNiQGj6X77dIuMVRrrWPiNz5ijZiktN1dxApY9I0TM",
-    ),
 )
 
 env_file = BASE_DIR.parent / ".env"
@@ -48,12 +43,14 @@ MIDDLEWARE = [
     "apps.telemetry.middleware.RequestLoggingMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.RevocationCheckMiddleware",
+    "apps.accounts.middleware.SessionTimeoutMiddleware",
     "apps.accounts.middleware.MustChangePasswordGateMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -87,7 +84,26 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {"default": env.db("DATABASE_URL")}
+_default_db = env.db("DATABASE_URL")
+if _default_db.get("ENGINE") != "django.db.backends.sqlite3":
+    _default_db["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=120)
+    _default_db["CONN_HEALTH_CHECKS"] = True
+DATABASES = {"default": _default_db}
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "systrol-default",
+    },
+    "throttle": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "systrol_throttle_cache",
+        "OPTIONS": {
+            "MAX_ENTRIES": 10000,
+            "CULL_FREQUENCY": 4,
+        },
+    },
+}
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
@@ -137,17 +153,24 @@ REST_FRAMEWORK = {
         "apps.accounts.authentication.UnifiedSessionAuthentication",
     ],
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttling.DatabaseAnonRateThrottle",
+        "apps.core.throttling.DatabaseUserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/minute",
         "user": "1000/minute",
         "login": "10/minute",
+        "password_change": "5/minute",
+        "export": "20/minute",
+        "csrf": "30/minute",
+        "admin_action": "30/minute",
+        "bulk_write": "60/minute",
+        "telemetry_read": "60/minute",
     },
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
+    "NUM_PROXIES": env.int("DRF_NUM_PROXIES", default=1),
 }
 
 SPECTACULAR_SETTINGS = {
@@ -165,8 +188,17 @@ LOG_RETENTION_DAYS = {
 }
 
 COMPANY_TIMEZONE = env("COMPANY_TIMEZONE")
-SUPER_ADMIN_USERNAME = env("SUPER_ADMIN_USERNAME")
-SUPER_ADMIN_PASSWORD_HASH = env("SUPER_ADMIN_PASSWORD_HASH")
+ENABLE_INTERNAL_SCHEDULER = env.bool("ENABLE_INTERNAL_SCHEDULER", default=True)
+
+SESSION_IDLE_TIMEOUT_SECONDS = env.int("SESSION_IDLE_TIMEOUT_SECONDS", default=3600)
+SESSION_ABSOLUTE_TIMEOUT_SECONDS = env.int("SESSION_ABSOLUTE_TIMEOUT_SECONDS", default=86400)
+SESSION_COOKIE_AGE = SESSION_ABSOLUTE_TIMEOUT_SECONDS
+SESSION_SAVE_EVERY_REQUEST = False
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+CSRF_FAILURE_VIEW = "apps.core.exceptions.csrf_failure_view"
 
 TRUSTED_NETWORKS = env.list("TRUSTED_NETWORKS", default=["127.0.0.1", "::1"])
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=1)
 AGGREGATE_IP_LOCKOUT_THRESHOLD = env.int("AGGREGATE_IP_LOCKOUT_THRESHOLD", default=25)
+ACCOUNT_GLOBAL_LOCKOUT_THRESHOLD = env.int("ACCOUNT_GLOBAL_LOCKOUT_THRESHOLD", default=15)
+AUDIT_EXPORT_MAX_ROWS = env.int("AUDIT_EXPORT_MAX_ROWS", default=50000)

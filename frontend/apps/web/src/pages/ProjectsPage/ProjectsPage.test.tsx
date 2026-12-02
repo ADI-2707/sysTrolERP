@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "@systrol/ui";
@@ -23,7 +23,6 @@ vi.mock("../../auth", () => ({
 vi.mock("../../api/projects", () => ({
   fetchProjects: vi.fn(),
   createProject: vi.fn(),
-  fetchActiveEmployees: vi.fn(),
   fetchAssignmentMatrix: vi.fn(),
   addProjectMember: vi.fn(),
   removeProjectMember: vi.fn(),
@@ -249,7 +248,8 @@ describe("ProjectsPage", () => {
         expect.objectContaining({
           search: "Turbine",
           status: "IN_PROGRESS",
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
 
@@ -260,7 +260,8 @@ describe("ProjectsPage", () => {
       expect(projectsApi.fetchProjects).toHaveBeenCalledWith(
         expect.objectContaining({
           is_active: false,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
 
@@ -271,7 +272,8 @@ describe("ProjectsPage", () => {
       expect(projectsApi.fetchProjects).toHaveBeenCalledWith(
         expect.objectContaining({
           ordering: "name",
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -403,12 +405,6 @@ describe("ProjectsPage", () => {
       previous: null,
       results: [mockProjects[0]],
     });
-    vi.mocked(projectsApi.fetchActiveEmployees).mockResolvedValue({
-      count: 0,
-      next: null,
-      previous: null,
-      results: [],
-    });
     vi.mocked(projectsApi.createProject).mockResolvedValue(mockProjects[0]);
 
     vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue({
@@ -455,5 +451,70 @@ describe("ProjectsPage", () => {
         member_ids: [],
       });
     });
+  });
+
+  it("debounces rapid search input before querying projects API", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        employee_code: "SYS-001",
+        full_name: "Admin User",
+        role: "ADMIN",
+        email: "admin@example.com",
+        must_change_password: false,
+      },
+      isAdmin: true,
+      isSuperAdmin: false,
+      isEmployee: false,
+      isAuthenticated: true,
+      isLoading: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(projectsApi.fetchProjects).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [mockProjects[0]],
+    });
+
+    vi.useFakeTimers();
+    try {
+      render(
+        <ToastProvider>
+          <MemoryRouter>
+            <ProjectsPage />
+          </MemoryRouter>
+        </ToastProvider>
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(projectsApi.fetchProjects).toHaveBeenCalledTimes(1);
+
+      const searchInput = screen.getByTestId("project-search-input");
+      fireEvent.change(searchInput, { target: { value: "T" } });
+      fireEvent.change(searchInput, { target: { value: "Tu" } });
+      fireEvent.change(searchInput, { target: { value: "Turbine" } });
+
+      expect(projectsApi.fetchProjects).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(projectsApi.fetchProjects).toHaveBeenCalledTimes(2);
+      expect(projectsApi.fetchProjects).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "Turbine", page: 1 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

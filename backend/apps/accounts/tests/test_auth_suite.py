@@ -53,7 +53,7 @@ def test_full_auth_lifecycle():
     assert user_login.status_code == 200
     assert user_login.data["must_change_password"] is True
 
-    blocked = user_client.get(reverse("schema"))
+    blocked = user_client.get(reverse("project_list_create"))
     assert blocked.status_code == 403
     assert blocked.json()["code"] == "password_change_required"
 
@@ -68,8 +68,14 @@ def test_full_auth_lifecycle():
     )
     assert pwd_change.status_code == 200
 
-    unblocked = user_client.get(reverse("schema"))
+    unblocked = user_client.get(reverse("project_list_create"))
     assert unblocked.status_code == 200
+
+    emp_schema = user_client.get(reverse("schema"))
+    assert emp_schema.status_code == 403
+
+    super_schema = super_client.get(reverse("schema"))
+    assert super_schema.status_code == 200
 
     revoke_user(user)
 

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AssignmentMatrix } from "./AssignmentMatrix";
 import * as projectsApi from "../../../api/projects";
@@ -253,5 +253,71 @@ describe("AssignmentMatrix", () => {
     expect(screen.getByTestId("matrix-row-20")).toHaveTextContent("Bob Technician");
     expect(screen.queryByTestId("matrix-row-99")).not.toBeInTheDocument();
     expect(screen.queryByText("Super Administrator")).not.toBeInTheDocument();
+  });
+
+  it("debounces employee and project search filters before fetching matrix", async () => {
+    vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue(mockMatrixData);
+
+    vi.useFakeTimers();
+    try {
+      render(<AssignmentMatrix />);
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(projectsApi.fetchAssignmentMatrix).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(screen.getByTestId("matrix-employee-filter"), {
+        target: { value: "A" },
+      });
+      fireEvent.change(screen.getByTestId("matrix-employee-filter"), {
+        target: { value: "Alice" },
+      });
+
+      expect(projectsApi.fetchAssignmentMatrix).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(projectsApi.fetchAssignmentMatrix).toHaveBeenCalledTimes(2);
+      expect(projectsApi.fetchAssignmentMatrix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ employee_search: "Alice", page: 1 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("renders project column pagination when total_projects exceeds projectPageSize", async () => {
+    const pagedProjectsData: AssignmentMatrixData = {
+      ...mockMatrixData,
+      total_projects: 30,
+      project_page: 1,
+      project_page_size: 25,
+      project_total_pages: 2,
+    };
+    vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue(pagedProjectsData);
+    render(<AssignmentMatrix />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("matrix-project-pagination")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("matrix-project-pagination-meta")).toHaveTextContent(
+      "Showing projects 1–25 of 30"
+    );
+
+    const projectPager = screen.getByTestId("matrix-project-pagination");
+    fireEvent.click(projectPager.querySelector('button[aria-label="Next page"]')!);
+
+    await waitFor(() => {
+      expect(projectsApi.fetchAssignmentMatrix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ project_page: 2, project_page_size: 25 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
   });
 });

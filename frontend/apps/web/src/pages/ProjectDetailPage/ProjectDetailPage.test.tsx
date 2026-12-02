@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ProjectDetailPage } from "./ProjectDetailPage";
+import { ApiClientError } from "../../api";
 import * as authModule from "../../auth";
 import * as projectsApi from "../../api/projects";
 import type { ProjectDetailData } from "../../projects/types";
@@ -643,5 +644,34 @@ describe("ProjectDetailPage", () => {
       "title",
       expect.stringContaining("prior stages must be Completed or Skipped")
     );
+  });
+
+  it("surfaces specific field error in toast when step update rejects with Validation failed", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockResolvedValue(mockProjectDetail);
+    vi.mocked(projectsApi.updateStepStatus).mockRejectedValueOnce(
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "Validation failed.",
+        fields: { status: ["Prior step must be completed before advancing."] },
+      })
+    );
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-page")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("advance-step-btn-105"));
+
+    await waitFor(() => {
+      expect(mockAddToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "Update failed",
+          description: "Prior step must be completed before advancing.",
+        })
+      );
+    });
   });
 });

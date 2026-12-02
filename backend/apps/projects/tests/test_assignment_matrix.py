@@ -86,5 +86,27 @@ def test_assignment_matrix_endpoint():
     assert len(paged_data["employees"]) == 1
     assert paged_data["total_employees"] == 2
     assert paged_data["total_pages"] == 2
+    assert paged_data["total_projects"] == 1
+    assert paged_data["project_page"] == 1
+    assert paged_data["project_page_size"] == 25
+    assert paged_data["project_total_pages"] == 1
     assert (prj_active.id, emp_inactive.id) not in assigned_pairs
     assert (prj_inactive.id, emp1.id) not in assigned_pairs
+
+    prj_second = create_project(
+        name="Second Active Project",
+        creator=admin,
+        member_ids=[emp1.id],
+    )
+    res_proj_p1 = client.get("/api/projects/matrix/?project_page=1&project_page_size=1")
+    res_proj_p2 = client.get("/api/projects/matrix/?project_page=2&project_page_size=1")
+    assert res_proj_p1.status_code == 200
+    assert res_proj_p2.status_code == 200
+    proj_p1 = res_proj_p1.json()
+    proj_p2 = res_proj_p2.json()
+    assert proj_p1["total_projects"] == 2
+    assert proj_p1["project_total_pages"] == 2
+    assert len(proj_p1["projects"]) == 1
+    assert len(proj_p2["projects"]) == 1
+    returned_codes = {proj_p1["projects"][0]["code"], proj_p2["projects"][0]["code"]}
+    assert returned_codes == {prj_active.code, prj_second.code}

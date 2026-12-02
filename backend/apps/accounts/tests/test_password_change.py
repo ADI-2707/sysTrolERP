@@ -3,7 +3,7 @@ from django.contrib.sessions.models import Session
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.accounts.models import User, UserRole
+from apps.accounts.models import User, UserRole, UserSession
 
 
 @pytest.mark.django_db
@@ -34,6 +34,7 @@ def test_password_change_success():
         s for s in Session.objects.all() if s.get_decoded().get("_auth_user_id") == str(user.id)
     ]
     assert len(user_sessions_before) == 2
+    assert UserSession.objects.filter(user=user).count() == 2
 
     resp = client1.post(
         reverse("auth_password_change"),
@@ -56,6 +57,7 @@ def test_password_change_success():
 
     me_resp2 = client2.get(reverse("auth_me"))
     assert me_resp2.status_code in (401, 403)
+    assert UserSession.objects.filter(user=user).count() == 1
 
 
 @pytest.mark.django_db

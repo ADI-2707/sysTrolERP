@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@systrol/ui";
 import { EmployeesPage } from "./EmployeesPage";
+import { ApiClientError } from "../../api";
 import * as employeesApi from "../../api/employees";
 import * as authModule from "../../auth";
 import type { EmployeeListItem } from "../../employees/types";
@@ -142,7 +143,8 @@ describe("EmployeesPage", () => {
         expect.objectContaining({
           search: "Alice",
           page: 1,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -169,7 +171,8 @@ describe("EmployeesPage", () => {
         expect.objectContaining({
           role: "ADMIN",
           page: 1,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -196,7 +199,8 @@ describe("EmployeesPage", () => {
         expect.objectContaining({
           status: "active",
           page: 1,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
 
@@ -208,7 +212,8 @@ describe("EmployeesPage", () => {
         expect.objectContaining({
           department: "Engineering",
           page: 1,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
 
@@ -220,7 +225,8 @@ describe("EmployeesPage", () => {
         expect.objectContaining({
           allocation_status: "assigned",
           page: 1,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -246,7 +252,8 @@ describe("EmployeesPage", () => {
       expect(employeesApi.fetchEmployees).toHaveBeenCalledWith(
         expect.objectContaining({
           ordering: "full_name",
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -272,7 +279,8 @@ describe("EmployeesPage", () => {
       expect(employeesApi.fetchEmployees).toHaveBeenCalledWith(
         expect.objectContaining({
           page: 2,
-        })
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });
@@ -316,5 +324,63 @@ describe("EmployeesPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("employee-code-1")).toBeInTheDocument();
     });
+  });
+
+  it("surfaces unwrapped field error when fetchEmployees fails with Validation failed", async () => {
+    vi.mocked(employeesApi.fetchEmployees).mockRejectedValueOnce(
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "Validation failed.",
+        fields: { role: ["Invalid role filter parameter."] },
+      })
+    );
+
+    renderEmployeesPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("employees-error")).toHaveTextContent(
+        "Invalid role filter parameter."
+      );
+    });
+  });
+
+  it("debounces rapid search keystrokes before querying employees API", async () => {
+    vi.mocked(employeesApi.fetchEmployees).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: mockEmployees,
+    });
+
+    vi.useFakeTimers();
+    try {
+      renderEmployeesPage();
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(employeesApi.fetchEmployees).toHaveBeenCalledTimes(1);
+
+      const searchInput = screen.getByTestId("employee-search-input");
+      fireEvent.change(searchInput, { target: { value: "A" } });
+      fireEvent.change(searchInput, { target: { value: "Al" } });
+      fireEvent.change(searchInput, { target: { value: "Alice" } });
+
+      expect(employeesApi.fetchEmployees).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+
+      expect(employeesApi.fetchEmployees).toHaveBeenCalledTimes(2);
+      expect(employeesApi.fetchEmployees).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "Alice", page: 1 }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

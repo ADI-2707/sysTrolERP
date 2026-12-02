@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsSuper
 from apps.accounts.services import clear_login_lockout
 from apps.audit import services as audit_services
+from apps.core.throttling import DatabaseScopedRateThrottle
 from apps.employees.selectors import get_employee_by_id
 from apps.employees.services import (
     generate_temporary_password,
@@ -31,6 +32,8 @@ class SuperClearLockoutSerializer(serializers.Serializer):
 
 class SuperResetAdminPasswordView(APIView):
     permission_classes = [IsSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request):
         serializer = SuperResetAdminPasswordSerializer(data=request.data)
@@ -68,6 +71,8 @@ class SuperResetAdminPasswordView(APIView):
 
 class SuperRestoreAccountView(APIView):
     permission_classes = [IsSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request):
         serializer = SuperRestoreAccountSerializer(data=request.data)
@@ -89,6 +94,8 @@ class SuperRestoreAccountView(APIView):
 
 class SuperClearLockoutView(APIView):
     permission_classes = [IsSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request):
         serializer = SuperClearLockoutSerializer(data=request.data)

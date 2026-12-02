@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { ToastProvider } from "@systrol/ui";
-import { apiClient } from "../../../api";
+import { apiClient, ApiClientError } from "../../../api";
 
 const mockRefreshUser = vi.fn();
 
@@ -12,18 +12,16 @@ vi.mock("../../../auth", () => ({
   }),
 }));
 
-vi.mock("../../../api", () => ({
-  apiClient: {
-    post: vi.fn(),
-  },
-  ApiClientError: class ApiClientError extends Error {
-    fields?: Record<string, string[]>;
-    constructor(message: string, fields?: Record<string, string[]>) {
-      super(message);
-      this.fields = fields;
-    }
-  },
-}));
+vi.mock("../../../api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api")>();
+  return {
+    ...actual,
+    apiClient: {
+      ...actual.apiClient,
+      post: vi.fn(),
+    },
+  };
+});
 
 function renderForm(onSuccess?: () => void) {
   return render(
@@ -128,5 +126,54 @@ describe("ChangePasswordForm", () => {
       expect(screen.getByTestId("change-password-error")).toBeInTheDocument();
       expect(screen.getByText("Current password is incorrect.")).toBeInTheDocument();
     });
+  });
+
+  it("enforces Retry-After cooldown countdown and disables submit on 429", async () => {
+    vi.mocked(apiClient.post).mockRejectedValueOnce(
+      new ApiClientError(
+        429,
+        {
+          code: "throttled",
+          message: "Request was throttled.",
+        },
+        45
+      )
+    );
+
+    renderForm();
+
+    fireEvent.change(screen.getByTestId("input-current-password"), {
+      target: { value: "CurrentSecret1!" },
+    });
+    fireEvent.change(screen.getByTestId("input-new-password"), {
+      target: { value: "NewSecret10!#" },
+    });
+    fireEvent.change(screen.getByTestId("input-confirm-password"), {
+      target: { value: "NewSecret10!#" },
+    });
+
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("submit-change-password-btn"));
+      });
+
+      expect(screen.getByTestId("change-password-error")).toHaveTextContent(
+        "Request was throttled."
+      );
+      expect(screen.getByTestId("password-cooldown-countdown")).toHaveTextContent(
+        "(Try again in 0:45)"
+      );
+      expect(screen.getByTestId("submit-change-password-btn")).toBeDisabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(45000);
+      });
+
+      expect(screen.queryByTestId("password-cooldown-countdown")).not.toBeInTheDocument();
+      expect(screen.getByTestId("submit-change-password-btn")).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -109,7 +109,7 @@ def test_bulk_cell_upsert_query_efficiency():
         payload.append(
             {
                 "project_id": r.project_id,
-                "date": monday,
+                "date": today,
                 "hours": Decimal("2.00"),
                 "note": "Bulk efficiency test",
             }

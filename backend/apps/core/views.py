@@ -9,6 +9,7 @@ from apps.core.timezone import company_now
 class HealthCheckView(APIView):
     authentication_classes = []
     permission_classes = []
+    throttle_classes = []
 
     def get(self, request):
         now_str = company_now().isoformat()

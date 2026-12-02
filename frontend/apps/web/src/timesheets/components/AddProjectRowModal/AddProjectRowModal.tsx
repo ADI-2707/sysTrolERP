@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, type FormEvent } from "react";
 import { Modal, Button } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import type { ProjectSummary } from "../../types";
 import styles from "./AddProjectRowModal.module.css";
 
@@ -76,11 +77,7 @@ export function AddProjectRowModal({
       await onAddRow(selectedProjectId, description.trim());
       onClose();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to add project row");
-      }
+      setError(getErrorMessage(err, "Failed to add project row"));
     }
   };
 

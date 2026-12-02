@@ -2,8 +2,8 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
-import { apiClient } from "../api";
-import { AuthProvider, useAuth } from "./AuthContext";
+import { apiClient, ApiClientError } from "../api";
+import { AuthProvider, hasSessionHint, setSessionHint, useAuth } from "./index";
 import type { CurrentUser } from "./types";
 
 describe("AuthContext", () => {
@@ -34,10 +34,12 @@ describe("AuthContext", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    setSessionHint(false);
   });
 
   afterEach(() => {
     queryClient?.clear();
+    setSessionHint(false);
   });
 
   it("bootstraps with authenticated user from /api/auth/me/", async () => {
@@ -150,5 +152,32 @@ describe("AuthContext", () => {
 
     expect(result.current.isSuperAdmin).toBe(true);
     expect(result.current.mustChangePassword).toBe(true);
+    expect(hasSessionHint()).toBe(true);
+  });
+
+  it("sets and clears session hint across login, 401, and logout", async () => {
+    vi.spyOn(apiClient, "get")
+      .mockRejectedValueOnce(new ApiClientError(401, { code: "authentication_failed", message: "No" }))
+      .mockResolvedValueOnce(mockAdminUser);
+    vi.spyOn(apiClient, "post").mockResolvedValue({ success: true });
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    expect(hasSessionHint()).toBe(false);
+
+    await act(async () => {
+      await result.current.login("admin", "secretpass");
+    });
+    expect(hasSessionHint()).toBe(true);
+
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect(hasSessionHint()).toBe(false);
   });
 });

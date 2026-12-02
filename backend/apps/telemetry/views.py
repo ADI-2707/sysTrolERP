@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOrSuper
+from apps.core.throttling import DatabaseScopedRateThrottle
 from apps.telemetry.pagination import TelemetryCursorPagination
 from apps.telemetry.selectors import (
     get_telemetry_summary,
@@ -51,6 +52,8 @@ class ErrorLogListView(APIView):
 
 class TelemetrySummaryView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "telemetry_read"
 
     def get(self, request):
         data = get_telemetry_summary()

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { NotificationBell } from "./NotificationBell";
@@ -324,5 +324,53 @@ describe("NotificationBell", () => {
       expect(fetchSpy).toHaveBeenCalledWith({ page: 2 });
       expect(screen.getByText("Second Notification")).toBeInTheDocument();
     });
+  });
+
+  it("pauses unread polling when document is hidden and resumes when visible", async () => {
+    vi.useFakeTimers();
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    try {
+      let currentVisibility: DocumentVisibilityState = "hidden";
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => currentVisibility,
+      });
+
+      const unreadSpy = vi.spyOn(notificationsApi, "fetchUnreadCount").mockResolvedValue({
+        unread_count: 1,
+        has_unread: true,
+      });
+
+      render(
+        <MemoryRouter>
+          <NotificationBell />
+        </MemoryRouter>
+      );
+
+      expect(unreadSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(30000);
+      });
+      expect(unreadSpy).not.toHaveBeenCalled();
+
+      currentVisibility = "visible";
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(unreadSpy).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        vi.advanceTimersByTime(30000);
+      });
+      expect(unreadSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(document, "visibilityState", originalDescriptor);
+      } else {
+        delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+      vi.useRealTimers();
+    }
   });
 });
