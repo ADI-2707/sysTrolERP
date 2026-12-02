@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "./types";
+import type { PaginatedResponse, RequestOptions } from "./types";
 import type {
   TimesheetData,
   DashboardSummaryData,
@@ -16,14 +16,20 @@ export interface UpsertCellPayload {
   end_time?: string | null;
 }
 
-export async function fetchOwnTimesheet(weekDate?: string): Promise<TimesheetData> {
+export async function fetchOwnTimesheet(
+  weekDate?: string,
+  options?: RequestOptions
+): Promise<TimesheetData> {
   const query = weekDate ? `?week=${weekDate}` : "";
-  return apiClient.get<TimesheetData>(`/api/timesheets/me/${query}`);
+  return apiClient.get<TimesheetData>(`/api/timesheets/me/${query}`, options);
 }
 
-export async function fetchTimesheetSummary(weekDate?: string): Promise<DashboardSummaryData> {
+export async function fetchTimesheetSummary(
+  weekDate?: string,
+  options?: RequestOptions
+): Promise<DashboardSummaryData> {
   const query = weekDate ? `?week=${weekDate}` : "";
-  return apiClient.get<DashboardSummaryData>(`/api/timesheets/summary/${query}`);
+  return apiClient.get<DashboardSummaryData>(`/api/timesheets/summary/${query}`, options);
 }
 
 export interface OwnTimesheetHistoryItem {
@@ -38,17 +44,20 @@ export interface OwnTimesheetHistoryItem {
   return_reason: string;
 }
 
-export async function fetchTeamTimesheets(params?: {
-  week?: string;
-  status?: string;
-  employee?: string;
-  search?: string;
-  department?: string;
-  project_id?: number | string;
-  all_pending?: boolean;
-  page?: number;
-  page_size?: number;
-}): Promise<PaginatedResponse<TeamTimesheetItem>> {
+export async function fetchTeamTimesheets(
+  params?: {
+    week?: string;
+    status?: string;
+    employee?: string;
+    search?: string;
+    department?: string;
+    project_id?: number | string;
+    all_pending?: boolean;
+    page?: number;
+    page_size?: number;
+  },
+  options?: RequestOptions
+): Promise<PaginatedResponse<TeamTimesheetItem>> {
   const queryParams = new URLSearchParams();
   if (params?.week) queryParams.set("week", params.week);
   if (params?.status) queryParams.set("status", params.status);
@@ -61,7 +70,7 @@ export async function fetchTeamTimesheets(params?: {
   if (params?.page_size) queryParams.set("page_size", String(params.page_size));
 
   const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
-  return apiClient.get<PaginatedResponse<TeamTimesheetItem>>(`/api/timesheets/${query}`);
+  return apiClient.get<PaginatedResponse<TeamTimesheetItem>>(`/api/timesheets/${query}`, options);
 }
 
 export async function fetchOwnTimesheetHistory(

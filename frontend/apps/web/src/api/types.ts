@@ -42,6 +42,15 @@ export function getErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+export function isAbortError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "name" in err &&
+    (err as { name?: unknown }).name === "AbortError"
+  );
+}
+
 export interface ParsedFormError {
   generalError: string | null;
   fieldErrors: Record<string, string[]>;

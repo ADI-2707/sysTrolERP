@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import type { RequestOptions } from "./types";
 import type {
   AuditLogItem,
   RequestLogItem,
@@ -36,7 +37,8 @@ export interface ErrorLogQueryParams {
 }
 
 export async function fetchAuditLogs(
-  params?: AuditLogQueryParams
+  params?: AuditLogQueryParams,
+  options?: RequestOptions
 ): Promise<CursorPaginatedResponse<AuditLogItem>> {
   const q = new URLSearchParams();
   if (params?.action) q.set("action", params.action);
@@ -49,11 +51,15 @@ export async function fetchAuditLogs(
   if (params?.cursor) q.set("cursor", params.cursor);
 
   const query = q.toString() ? `?${q.toString()}` : "";
-  return apiClient.get<CursorPaginatedResponse<AuditLogItem>>(`/api/audit/logs/${query}`);
+  return apiClient.get<CursorPaginatedResponse<AuditLogItem>>(
+    `/api/audit/logs/${query}`,
+    options
+  );
 }
 
 export async function fetchRequestLogs(
-  params?: RequestLogQueryParams
+  params?: RequestLogQueryParams,
+  options?: RequestOptions
 ): Promise<CursorPaginatedResponse<RequestLogItem>> {
   const q = new URLSearchParams();
   if (params?.status_code) q.set("status_code", params.status_code);
@@ -66,11 +72,15 @@ export async function fetchRequestLogs(
   if (params?.cursor) q.set("cursor", params.cursor);
 
   const query = q.toString() ? `?${q.toString()}` : "";
-  return apiClient.get<CursorPaginatedResponse<RequestLogItem>>(`/api/telemetry/requests/${query}`);
+  return apiClient.get<CursorPaginatedResponse<RequestLogItem>>(
+    `/api/telemetry/requests/${query}`,
+    options
+  );
 }
 
 export async function fetchErrorLogs(
-  params?: ErrorLogQueryParams
+  params?: ErrorLogQueryParams,
+  options?: RequestOptions
 ): Promise<CursorPaginatedResponse<ErrorLogItem>> {
   const q = new URLSearchParams();
   if (params?.error_class) q.set("error_class", params.error_class);
@@ -78,11 +88,16 @@ export async function fetchErrorLogs(
   if (params?.cursor) q.set("cursor", params.cursor);
 
   const query = q.toString() ? `?${q.toString()}` : "";
-  return apiClient.get<CursorPaginatedResponse<ErrorLogItem>>(`/api/telemetry/errors/${query}`);
+  return apiClient.get<CursorPaginatedResponse<ErrorLogItem>>(
+    `/api/telemetry/errors/${query}`,
+    options
+  );
 }
 
-export async function fetchTelemetrySummary(): Promise<TelemetrySummaryData> {
-  return apiClient.get<TelemetrySummaryData>("/api/telemetry/summary/");
+export async function fetchTelemetrySummary(
+  options?: RequestOptions
+): Promise<TelemetrySummaryData> {
+  return apiClient.get<TelemetrySummaryData>("/api/telemetry/summary/", options);
 }
 
 export function getAuditLogExportUrl(params?: AuditLogQueryParams, gzip = false): string {

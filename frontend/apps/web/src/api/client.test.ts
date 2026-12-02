@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { apiClient } from "./client";
-import { ApiClientError, getErrorMessage, parseFormError } from "./types";
+import { ApiClientError, getErrorMessage, isAbortError, parseFormError } from "./types";
 
 describe("ApiClient", () => {
   const originalFetch = global.fetch;
@@ -282,5 +282,16 @@ describe("ApiClient", () => {
       fieldErrors: {},
       generalError: "Offline",
     });
+  });
+
+  it("identifies AbortError via isAbortError helper", () => {
+    const domAbort = new DOMException("The operation was aborted.", "AbortError");
+    const errAbort = new Error("Aborted");
+    errAbort.name = "AbortError";
+
+    expect(isAbortError(domAbort)).toBe(true);
+    expect(isAbortError(errAbort)).toBe(true);
+    expect(isAbortError(new Error("Network error"))).toBe(false);
+    expect(isAbortError("string")).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "./types";
+import type { PaginatedResponse, RequestOptions } from "./types";
 import type {
   EmployeeListItem,
   EmployeeDetailData,
@@ -19,7 +19,8 @@ export interface EmployeeListParams {
 }
 
 export async function fetchEmployees(
-  params?: EmployeeListParams
+  params?: EmployeeListParams,
+  options?: RequestOptions
 ): Promise<PaginatedResponse<EmployeeListItem>> {
   const queryParams = new URLSearchParams();
   if (params?.search) queryParams.set("search", params.search);
@@ -31,7 +32,7 @@ export async function fetchEmployees(
   if (params?.page) queryParams.set("page", String(params.page));
 
   const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
-  return apiClient.get<PaginatedResponse<EmployeeListItem>>(`/api/employees/${query}`);
+  return apiClient.get<PaginatedResponse<EmployeeListItem>>(`/api/employees/${query}`, options);
 }
 
 export async function fetchEmployeeDetail(id: number | string): Promise<EmployeeDetailData> {
