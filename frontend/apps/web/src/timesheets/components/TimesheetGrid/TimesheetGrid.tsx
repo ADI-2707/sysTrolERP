@@ -3,7 +3,7 @@ import type { TimesheetData, AssignedProject } from "../../types";
 import type { CellSaveStatus } from "../../hooks/useTimesheetAutosave";
 import { getDayLabel, isCurrentWeek as checkIsCurrentWeek, getCompanyToday } from "../../utils/dateUtils";
 import { exportSiteDiary, ApiClientError } from "../../../api";
-import { Modal, Button, Input, RadioGroup, Radio } from "@systrol/ui";
+import { Modal, Button, Input, RadioGroup, Radio, EmptyState, IconBriefcase } from "@systrol/ui";
 import { ProjectDropdownCell } from "./ProjectDropdownCell";
 import { TimesheetDescCell } from "./TimesheetDescCell";
 import { TimesheetHoursCell } from "./TimesheetHoursCell";
@@ -320,7 +320,15 @@ export function TimesheetGrid({
           </div>
         </div>
 
-        {/* Infinite Scrollable Table Container (Only day date and sub-columns scroll horizontally) */}
+        {timesheet.rows.length === 0 && availableProjects.length === 0 ? (
+          <EmptyState
+            variant="welcome"
+            icon={<IconBriefcase size={28} />}
+            title="No assigned projects yet"
+            description="Once an administrator assigns you to an active project, you can add rows and log daily hours here."
+            testId="timesheet-no-projects-empty"
+          />
+        ) : (
         <div className={styles.scrollContainer} data-testid="timesheet-scroll-container">
           <table className={styles.timesheetTable} role="grid" aria-label={`Timesheet for week ${timesheet.week_start_date}`}>
             <thead>
@@ -360,7 +368,20 @@ export function TimesheetGrid({
             {filteredRows.length === 0 && timesheet.rows.length > 0 && (
               <tr>
                 <td colSpan={16} className={styles.emptyFilteredRows}>
-                  No project rows match your filter.
+                  <span>No project rows match your filter.</span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setProjectSearch("");
+                      setHideEmptyRows(false);
+                    }}
+                    data-testid="reset-timesheet-row-filters-btn"
+                    style={{ marginLeft: "var(--space-3)" }}
+                  >
+                    Reset Row Filters
+                  </Button>
                 </td>
               </tr>
             )}
@@ -546,6 +567,7 @@ export function TimesheetGrid({
           </tfoot>
         </table>
       </div>
+        )}
     </div>
 
     {isExportModalOpen && (

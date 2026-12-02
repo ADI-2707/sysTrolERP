@@ -538,4 +538,31 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
       expect(screen.getByText("You are not assigned to this project.")).toBeInTheDocument();
     });
   });
+
+  it("renders onboarding EmptyState when employee has no rows and no assigned projects", () => {
+    const unassignedTimesheet: TimesheetData = {
+      ...mockTimesheet,
+      rows: [],
+      assigned_projects: [],
+      available_projects: [],
+      total_week_hours: "0.0",
+    };
+
+    render(<TimesheetGrid timesheet={unassignedTimesheet} />);
+
+    expect(screen.getByTestId("timesheet-no-projects-empty")).toBeInTheDocument();
+    expect(screen.getByText("No assigned projects yet")).toBeInTheDocument();
+  });
+
+  it("resets row filters when clicking Reset Row Filters in empty filtered grid", () => {
+    render(<TimesheetGrid timesheet={mockTimesheet} />);
+
+    const searchInput = screen.getByTestId("timesheet-row-search-input");
+    fireEvent.change(searchInput, { target: { value: "NONEXISTENT" } });
+
+    expect(screen.getByText("No project rows match your filter.")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("reset-timesheet-row-filters-btn"));
+
+    expect(screen.getByText("Automation Plant")).toBeInTheDocument();
+  });
 });

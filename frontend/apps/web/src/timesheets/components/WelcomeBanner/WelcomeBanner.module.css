@@ -1,0 +1,59 @@
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3, 12px);
+  padding: var(--space-4, 16px);
+  background-color: var(--color-neutral-60-surface-subtle);
+  border: 1px solid var(--color-brand-30-primary);
+  border-radius: var(--radius-lg, 10px);
+}
+
+.iconCol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full, 9999px);
+  background-color: var(--color-brand-30-chip-bg);
+  color: var(--color-brand-30-primary);
+  flex-shrink: 0;
+}
+
+.bodyCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-base, 15px);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-neutral-60-text-primary);
+}
+
+.stepsList {
+  margin: 0;
+  padding-left: var(--space-4, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-xs, 13px);
+  color: var(--color-neutral-60-text-secondary);
+}
+
+.actionCol {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .banner {
+    flex-direction: column;
+  }
+
+  .actionCol {
+    align-self: flex-end;
+  }
+}

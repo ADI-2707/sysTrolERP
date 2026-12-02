@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Button, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
+import { Button, EmptyState, IconCalendar, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
 import { getErrorMessage, isAbortError } from "../../api";
 import { useAuth } from "../../auth";
 import { useWeekNavigation } from "../../timesheets/hooks/useWeekNavigation";
@@ -9,6 +9,7 @@ import { TimesheetGridSkeleton } from "../../timesheets/components/TimesheetGrid
 import { AdminTimesheetTabs } from "../../timesheets/components/AdminTimesheetTabs";
 import { TeamTimesheetReviewGrid } from "../../timesheets/components/TeamTimesheetReviewGrid";
 import { SystemTelemetryCards } from "../../timesheets/components/SystemTelemetryCards";
+import { WelcomeBanner } from "../../timesheets/components/WelcomeBanner";
 import { useTimesheetAutosave } from "../../timesheets/hooks/useTimesheetAutosave";
 import {
   fetchOwnTimesheet,
@@ -36,7 +37,7 @@ import type {
 import styles from "./TimesheetsDashboardPage.module.css";
 
 export function TimesheetsDashboardPage() {
-  const { isSuperAdmin, isAdmin } = useAuth();
+  const { user, isSuperAdmin, isAdmin } = useAuth();
   const isSuper = isSuperAdmin;
   const canReviewTeam = isSuper || isAdmin;
   const { lock, unlock } = useUiLock();
@@ -338,6 +339,12 @@ export function TimesheetsDashboardPage() {
         </div>
       </div>
 
+      <WelcomeBanner
+        userId={user?.id}
+        userName={user?.full_name}
+        role={user?.role}
+      />
+
       {visibleError && (
         <div role="alert" className={styles.errorBanner} data-testid="timesheets-error-banner">
           <span>{visibleError}</span>
@@ -397,15 +404,25 @@ export function TimesheetsDashboardPage() {
                 globalStatus={globalStatus}
               />
             </>
-          ) : (
+          ) : isLoading ? (
             <div className={styles.loadingPlaceholder}>
-              {isLoading ? (
-                <TimesheetGridSkeleton />
-              ) : (
-                "No timesheet found."
-              )}
+              <TimesheetGridSkeleton />
             </div>
-          )}
+          ) : !loadError ? (
+            <div className={styles.loadingPlaceholder}>
+              <EmptyState
+                icon={<IconCalendar size={28} />}
+                title="No timesheet available"
+                description="We could not load a timesheet for this week."
+                testId="timesheet-not-found-empty"
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => void loadData()}>
+                    Retry
+                  </Button>
+                }
+              />
+            </div>
+          ) : null}
         </div>
       )}
 

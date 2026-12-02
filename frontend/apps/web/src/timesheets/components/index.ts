@@ -14,3 +14,4 @@ export * from "./TimesheetStatusBanner";
 export * from "./TimesheetTotalsSummary";
 export * from "./TimesheetReviewDrawer";
 export * from "./WeekNavigator";
+export * from "./WelcomeBanner";

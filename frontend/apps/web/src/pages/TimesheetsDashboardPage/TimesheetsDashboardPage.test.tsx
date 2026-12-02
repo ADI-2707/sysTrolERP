@@ -457,4 +457,74 @@ describe("TimesheetsDashboardPage", () => {
       vi.useRealTimers();
     }
   });
+
+  it("renders WelcomeBanner and allows dismissing it", async () => {
+    localStorage.clear();
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 50,
+        employee_code: "EMP-50",
+        full_name: "Bob Employee",
+        role: "EMPLOYEE",
+        email: "bob@systrol.com",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isEmployee: true,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+
+    render(<TimesheetsDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("welcome-banner")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("dismiss-welcome-btn"));
+    expect(screen.queryByTestId("welcome-banner")).not.toBeInTheDocument();
+  });
+
+  it("renders EmptyState with retry when no timesheet is returned", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 51,
+        employee_code: "EMP-51",
+        full_name: "Cara Employee",
+        role: "EMPLOYEE",
+        email: "cara@systrol.com",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isEmployee: true,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet)
+      .mockResolvedValueOnce(null as unknown as TimesheetData)
+      .mockResolvedValueOnce(mockEmployeeTimesheet);
+
+    render(<TimesheetsDashboardPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("timesheet-not-found-empty")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("timesheet-scroll-container")).toBeInTheDocument();
+    });
+  });
 });
