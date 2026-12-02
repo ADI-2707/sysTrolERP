@@ -52,16 +52,21 @@ describe("Display components", () => {
     expect(bars[1]).toHaveAttribute("aria-valuenow", "50");
   });
 
-  it("renders EmptyState with title, description, and action", () => {
+  it("renders EmptyState with title, description, variant, and dual actions", () => {
     render(
       <EmptyState
         title="No Projects"
         description="Get started by creating a new project"
+        variant="welcome"
+        testId="welcome-empty"
         action={<button>Create</button>}
+        secondaryAction={<button>Learn More</button>}
       />
     );
+    expect(screen.getByTestId("welcome-empty")).toHaveAttribute("data-variant", "welcome");
     expect(screen.getByText("No Projects")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Learn More" })).toBeInTheDocument();
   });
 
   it("renders Skeleton and Spinner", () => {
