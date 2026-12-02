@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { Drawer, Badge, Button, Spinner } from "@systrol/ui";
+import { Drawer, Badge, Button, DetailSkeleton } from "@systrol/ui";
 import { getErrorMessage } from "../../../api";
 import { fetchEmployeeDetail } from "../../../api/employees";
 import { fetchTeamTimesheets } from "../../../api/timesheets";
@@ -101,10 +101,12 @@ export function EmployeeDetailDrawer({
     >
       <div className={styles.drawerContainer} data-testid="employee-detail-drawer">
         {isLoading && (
-          <div className={styles.loadingContainer} data-testid="employee-drawer-loading">
-            <Spinner size="lg" />
-            <span>Loading details...</span>
-          </div>
+          <DetailSkeleton
+            cards={2}
+            sections={3}
+            testId="employee-drawer-loading"
+            ariaLabel="Loading employee details"
+          />
         )}
 
         {error && (

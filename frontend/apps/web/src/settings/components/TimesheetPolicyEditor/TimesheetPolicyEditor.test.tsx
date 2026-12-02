@@ -157,6 +157,9 @@ describe("TimesheetPolicyEditor", () => {
 
     renderEditor();
 
+    expect(screen.getByTestId("policy-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("policy-loading")).toHaveAttribute("role", "status");
+
     await waitFor(() => {
       expect(screen.getByTestId("policy-load-error")).toBeInTheDocument();
       expect(screen.getByText("Policy service down")).toBeInTheDocument();

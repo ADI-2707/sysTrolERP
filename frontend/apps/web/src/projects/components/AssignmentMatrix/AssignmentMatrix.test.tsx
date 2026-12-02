@@ -48,6 +48,7 @@ describe("AssignmentMatrix", () => {
     vi.mocked(projectsApi.fetchAssignmentMatrix).mockReturnValue(new Promise(() => {}));
     render(<AssignmentMatrix />);
     expect(screen.getByTestId("matrix-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
   });
 
   it("renders matrix with sticky headers, employees and projects", async () => {

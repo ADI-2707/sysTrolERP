@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type FormEvent } from "react";
-import { Button, FormField, Input, Spinner, useToast } from "@systrol/ui";
+import { Button, FormField, Input, FormSkeleton, useToast } from "@systrol/ui";
 import { useAuth } from "../../../auth";
 import { getErrorMessage } from "../../../api";
 import { fetchTimesheetPolicy, updateTimesheetPolicy } from "../../../api/timesheetPolicy";
@@ -111,9 +111,11 @@ export function TimesheetPolicyEditor() {
 
   if (isLoading) {
     return (
-      <div className={styles.spinnerContainer} data-testid="policy-loading">
-        <Spinner size="lg" />
-      </div>
+      <FormSkeleton
+        fields={6}
+        testId="policy-loading"
+        ariaLabel="Loading timesheet policy"
+      />
     );
   }
 

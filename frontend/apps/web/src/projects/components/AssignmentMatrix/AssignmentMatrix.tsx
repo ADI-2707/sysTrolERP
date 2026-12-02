@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Spinner, EmptyState, Input, Button, Pagination, IconUsers, useDebouncedValue, useToast } from "@systrol/ui";
+import { Spinner, EmptyState, Input, Button, Pagination, TableSkeleton, IconUsers, useDebouncedValue, useToast } from "@systrol/ui";
 import { getErrorMessage, isAbortError } from "../../../api";
 import {
   fetchAssignmentMatrix,
@@ -185,9 +185,8 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
 
   if (isLoading && !data) {
     return (
-      <div className={styles.loadingWrapper} data-testid="matrix-loading">
-        <Spinner size="lg" />
-        <span>Loading assignment matrix...</span>
+      <div data-testid="matrix-loading">
+        <TableSkeleton rows={6} columns={6} />
       </div>
     );
   }
@@ -239,7 +238,7 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
   }
 
   return (
-    <div className={styles.container} data-testid="assignment-matrix">
+    <div className={styles.container} data-testid="assignment-matrix" aria-busy={isLoading}>
       <div className={styles.toolbar}>
         <div className={styles.filterInput}>
           <Input
@@ -259,6 +258,23 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
             size="sm"
           />
         </div>
+        {isLoading && (
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="matrix-refetching"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "var(--space-2)",
+              fontSize: "var(--font-size-xs)",
+              color: "var(--color-neutral-60-text-muted)",
+            }}
+          >
+            <Spinner size="sm" />
+            <span>Updating matrix...</span>
+          </span>
+        )}
       </div>
 
       <div className={styles.tableWrapper} data-testid="matrix-table-wrapper">

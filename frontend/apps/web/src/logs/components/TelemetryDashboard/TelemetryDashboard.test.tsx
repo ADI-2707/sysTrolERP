@@ -40,6 +40,7 @@ describe("TelemetryDashboard", () => {
     render(<TelemetryDashboard />);
 
     expect(screen.getByTestId("telemetry-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("telemetry-loading")).toHaveAttribute("role", "status");
 
     await waitFor(() => {
       expect(screen.getByTestId("telemetry-dashboard")).toBeInTheDocument();

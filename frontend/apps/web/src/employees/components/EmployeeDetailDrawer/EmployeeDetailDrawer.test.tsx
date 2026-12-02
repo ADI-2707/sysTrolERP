@@ -93,6 +93,7 @@ describe("EmployeeDetailDrawer", () => {
     renderDrawer();
 
     expect(screen.getByTestId("employee-drawer-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("employee-drawer-loading")).toHaveAttribute("role", "status");
 
     await waitFor(() => {
       expect(screen.getByTestId("drawer-emp-name")).toHaveTextContent("Alice Engineer");

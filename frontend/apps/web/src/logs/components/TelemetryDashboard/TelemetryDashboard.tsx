@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Button, Spinner, Badge, Sparkline, LineChart, BarChart, Tabs, type TabItem } from "@systrol/ui";
+import { Button, Badge, Sparkline, LineChart, BarChart, Tabs, DetailSkeleton, Spinner, type TabItem } from "@systrol/ui";
 import { getErrorMessage } from "../../../api";
 import { fetchTelemetrySummary } from "../../../api/logs";
 import type { TelemetrySummaryData } from "../../types";
@@ -44,9 +44,12 @@ export function TelemetryDashboard() {
 
   if (isLoading && !summary) {
     return (
-      <div className={styles.spinnerContainer} data-testid="telemetry-loading">
-        <Spinner size="lg" />
-      </div>
+      <DetailSkeleton
+        cards={4}
+        sections={3}
+        testId="telemetry-loading"
+        ariaLabel="Loading telemetry metrics"
+      />
     );
   }
 
@@ -113,6 +116,23 @@ export function TelemetryDashboard() {
         </div>
 
         <div className={styles.controlsRight}>
+          {isRefreshing && (
+            <span
+              role="status"
+              aria-live="polite"
+              data-testid="telemetry-refreshing"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "var(--space-1)",
+                fontSize: "var(--font-size-xs)",
+                color: "var(--color-neutral-60-text-muted)",
+              }}
+            >
+              <Spinner size="sm" />
+              <span>Refreshing...</span>
+            </span>
+          )}
           <label className={styles.autoRefreshLabel}>
             <input
               type="checkbox"
