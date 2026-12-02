@@ -1,5 +1,4 @@
 import secrets
-import time
 
 from django.conf import settings
 from django.contrib.auth import login, logout
@@ -22,13 +21,11 @@ from apps.accounts.services import (
     remove_user_session,
 )
 from apps.audit import services as audit_services
+from apps.core.network import resolve_client_ip
 
 
 def get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "127.0.0.1")
+    return resolve_client_ip(request.META)
 
 
 class CsrfCookieView(APIView):
@@ -60,9 +57,7 @@ class LoginView(APIView):
 
         identifier = serializer.validated_data["identifier"]
         password = serializer.validated_data["password"]
-        incoming_dev_id = serializer.validated_data.get("device_id") or get_device_id_from_request(
-            request
-        )
+        incoming_dev_id = get_device_id_from_request(request)
         company_tax_id = serializer.validated_data.get("company_tax_id", "")
         ip_address = get_client_ip(request)
 
@@ -134,11 +129,6 @@ class LoginView(APIView):
                 secure=getattr(settings, "SESSION_COOKIE_SECURE", False),
             )
             return resp
-
-        if eval_result["action"] == "tarpit":
-            tarpit_duration = eval_result.get("tarpit", 2.0)
-            if tarpit_duration > 0:
-                time.sleep(tarpit_duration)
 
         try:
             principal = authenticate_principal(identifier, password)

@@ -57,13 +57,24 @@ def revoke_user(user: User, revoked_by: User | None = None, reason: str = ""):
 def get_device_id_from_request(request) -> str:
     if not request:
         return ""
-    dev_id = request.COOKIES.get("sys_dev_id", "")
-    if not dev_id:
-        dev_id = request.headers.get("X-Device-Id", "") or request.META.get("HTTP_X_DEVICE_ID", "")
-    dev_id = dev_id.strip()
+    dev_id = request.COOKIES.get("sys_dev_id", "").strip()
     if dev_id and len(dev_id) <= 64:
         return dev_id
     return ""
+
+
+def canonicalize_login_identifier(identifier: str) -> str:
+    clean = (identifier or "").strip().lower()
+    if not clean:
+        return ""
+    matched_code = (
+        User.objects.filter(models.Q(email__iexact=clean) | models.Q(employee_code__iexact=clean))
+        .values_list("employee_code", flat=True)
+        .first()
+    )
+    if matched_code:
+        return matched_code.strip().lower()
+    return clean
 
 
 def evaluate_login_security(
@@ -81,10 +92,45 @@ def evaluate_login_security(
             "message": "Invalid request submission.",
         }
 
+    now = timezone.now()
     clean_ip = ip_address.strip()
+    clean_dev = device_id.strip()
     trusted = getattr(settings, "TRUSTED_NETWORKS", ["127.0.0.1", "::1"])
+
+    bot_window = now - timedelta(minutes=30)
+    bot_query = models.Q()
+    if clean_dev:
+        bot_query |= models.Q(device_id=clean_dev)
+    if clean_ip and clean_ip not in trusted:
+        bot_query |= models.Q(ip_address=clean_ip)
+
+    if bot_query:
+        recent_bot = (
+            LoginAttempt.objects.filter(
+                bot_query,
+                successful=False,
+                failure_reason="HONEYPOT_TRIGGERED",
+                attempted_at__gte=bot_window,
+            )
+            .order_by("-attempted_at")
+            .first()
+        )
+        if recent_bot:
+            elapsed_bot = (now - recent_bot.attempted_at).total_seconds()
+            bot_duration = 1800
+            if elapsed_bot < bot_duration:
+                remaining = max(1, int(bot_duration - elapsed_bot))
+                remaining_mins = max(1, int((remaining + 59) // 60))
+                return {
+                    "action": "lockout",
+                    "lock_seconds": remaining,
+                    "retry_after": remaining,
+                    "reason": "BOT_LOCKOUT",
+                    "message": f"Automated abuse detected. Access temporarily blocked for {remaining_mins} minutes.",
+                }
+
     if clean_ip not in trusted:
-        cutoff_ip = timezone.now() - timedelta(minutes=15)
+        cutoff_ip = now - timedelta(minutes=15)
         ip_failures = LoginAttempt.objects.filter(
             ip_address=clean_ip,
             successful=False,
@@ -100,10 +146,39 @@ def evaluate_login_security(
                 "message": "Too many failed attempts from this network. Temporarily blocked for 1 hour.",
             }
 
-    clean_id = identifier.lower().strip()
-    clean_dev = device_id.strip()
-    now = timezone.now()
+    clean_id = canonicalize_login_identifier(identifier)
     window = now - timedelta(hours=1)
+
+    global_last_success = (
+        LoginAttempt.objects.filter(identifier=clean_id, successful=True)
+        .order_by("-attempted_at")
+        .values_list("attempted_at", flat=True)
+        .first()
+    )
+    global_start = (
+        global_last_success if (global_last_success and global_last_success > window) else window
+    )
+    global_failures = list(
+        LoginAttempt.objects.filter(
+            identifier=clean_id,
+            successful=False,
+            attempted_at__gte=global_start,
+        ).order_by("-attempted_at")
+    )
+    global_threshold = getattr(settings, "ACCOUNT_GLOBAL_LOCKOUT_THRESHOLD", 15)
+    if len(global_failures) >= global_threshold:
+        elapsed_global = (now - global_failures[0].attempted_at).total_seconds()
+        global_duration = 1800
+        if elapsed_global < global_duration:
+            remaining = max(1, int(global_duration - elapsed_global))
+            remaining_mins = max(1, int((remaining + 59) // 60))
+            return {
+                "action": "lockout",
+                "lock_seconds": remaining,
+                "retry_after": remaining,
+                "reason": "ACCOUNT_DISTRIBUTED_LOCKOUT",
+                "message": f"Too many failed login attempts across multiple sources. Account is temporarily locked for {remaining_mins} minutes.",
+            }
 
     scope_filter = {"identifier": clean_id}
     if clean_dev:
@@ -132,11 +207,8 @@ def evaluate_login_security(
     )
     fail_count = len(failures)
 
-    if fail_count < 3:
+    if fail_count < 5:
         return {"action": "allow", "tarpit": 0.0, "failures": fail_count}
-
-    if fail_count in (3, 4):
-        return {"action": "tarpit", "tarpit": 2.0, "failures": fail_count}
 
     most_recent = failures[0].attempted_at
     elapsed = (now - most_recent).total_seconds()
@@ -204,8 +276,9 @@ def record_login_attempt(
     device_id: str = "",
     failure_reason: str = "",
 ):
+    canonical_id = canonicalize_login_identifier(identifier)
     LoginAttempt.objects.create(
-        identifier=identifier.lower().strip(),
+        identifier=canonical_id,
         ip_address=ip_address,
         device_id=device_id.strip(),
         successful=successful,
@@ -219,7 +292,10 @@ def clear_login_lockout(
     ip_address: str | None = None,
     device_id: str | None = None,
 ):
-    qs = LoginAttempt.objects.filter(identifier=identifier.lower().strip(), successful=False)
+    raw_clean = (identifier or "").lower().strip()
+    canonical_id = canonicalize_login_identifier(identifier)
+    id_filter = models.Q(identifier=canonical_id) | models.Q(identifier=raw_clean)
+    qs = LoginAttempt.objects.filter(id_filter, successful=False)
     if device_id:
         qs = qs.filter(device_id=device_id.strip())
     elif ip_address:

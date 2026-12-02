@@ -1,13 +1,11 @@
 from apps.accounts.models import User
 from apps.audit.context import get_current_request
 from apps.audit.models import ActorKind, AuditLog
+from apps.core.network import resolve_client_ip
 
 
 def get_client_ip_from_meta(meta):
-    x_forwarded = meta.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded:
-        return x_forwarded.split(",")[0].strip()
-    return meta.get("REMOTE_ADDR")
+    return resolve_client_ip(meta)
 
 
 def record(
