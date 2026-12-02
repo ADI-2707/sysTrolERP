@@ -14,6 +14,7 @@ import {
   IconChevronLeft,
   IconLock,
   IconSearch,
+  IconUsers,
   type StepperItem,
   type StepStatus,
 } from "@systrol/ui";
@@ -661,19 +662,39 @@ export function ProjectDetailPage() {
           </div>
         </div>
         <div className={styles.timelineWrapper} data-testid="project-stepper-timeline">
-          <Stepper
-            items={stepperItems}
-            onAdvanceStep={canManage ? handleAdvanceStep : undefined}
-            onSkipStep={canManage ? handleOpenSkipModal : undefined}
-            onInsertAfter={canManage ? handleOpenInsertModal : undefined}
-            onEditCustom={canManage ? handleOpenEditModal : undefined}
-            onDeleteCustom={canManage ? handleOpenDeleteModal : undefined}
-            canAdvanceStep={canAdvanceStep}
-            canSkipStep={canSkipStep}
-            canInsertAfter={canInsertAfter}
-            canEditCustom={canEditCustom}
-            canDeleteCustom={canDeleteCustom}
-          />
+          {stepperItems.length === 0 ? (
+            <EmptyState
+              variant="filtered"
+              icon={<IconSearch size={24} />}
+              title="No steps in this view"
+              description="No lifecycle steps match the selected stage filter."
+              testId="project-steps-empty"
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setStepFilter("ALL")}
+                  data-testid="project-steps-show-all-btn"
+                >
+                  Show All Steps
+                </Button>
+              }
+            />
+          ) : (
+            <Stepper
+              items={stepperItems}
+              onAdvanceStep={canManage ? handleAdvanceStep : undefined}
+              onSkipStep={canManage ? handleOpenSkipModal : undefined}
+              onInsertAfter={canManage ? handleOpenInsertModal : undefined}
+              onEditCustom={canManage ? handleOpenEditModal : undefined}
+              onDeleteCustom={canManage ? handleOpenDeleteModal : undefined}
+              canAdvanceStep={canAdvanceStep}
+              canSkipStep={canSkipStep}
+              canInsertAfter={canInsertAfter}
+              canEditCustom={canEditCustom}
+              canDeleteCustom={canDeleteCustom}
+            />
+          )}
         </div>
       </div>
 
@@ -689,11 +710,33 @@ export function ProjectDetailPage() {
             data-testid="member-search-input"
           />
         </div>
-        <div className={styles.membersGrid}>
-          {filteredMembers.length === 0 ? (
-            <p className={styles.noMembers}>No team members found.</p>
-          ) : (
-            filteredMembers.map((member: ProjectMemberDetail) => (
+        {filteredMembers.length === 0 ? (
+          <EmptyState
+            variant={memberSearch.trim() ? "filtered" : "welcome"}
+            icon={memberSearch.trim() ? <IconSearch size={24} /> : <IconUsers size={24} />}
+            title={memberSearch.trim() ? "No matching team members" : "No team members assigned"}
+            description={
+              memberSearch.trim()
+                ? "No assigned team members match your search query."
+                : "Assign staff members from the Project Assignments matrix to track hours on this project."
+            }
+            testId="project-members-empty"
+            action={
+              memberSearch.trim() ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setMemberSearch("")}
+                  data-testid="project-members-clear-search-btn"
+                >
+                  Clear Search
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className={styles.membersGrid}>
+            {filteredMembers.map((member: ProjectMemberDetail) => (
               <div key={member.id} className={styles.memberCard} data-testid={`member-card-${member.id}`}>
                 <div className={styles.memberDetails}>
                   <span className={styles.memberName}>{member.full_name}</span>
@@ -702,9 +745,9 @@ export function ProjectDetailPage() {
                   </span>
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <Modal

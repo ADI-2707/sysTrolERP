@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, useDebouncedValue, useToast, type TableColumn } from "@systrol/ui";
+import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, IconSearch, IconUsers, useDebouncedValue, useToast, type TableColumn } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { getErrorMessage, isAbortError } from "../../api";
 import {
@@ -355,6 +355,18 @@ export function EmployeesPage() {
 
   const startIdx = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const endIdx = Math.min(page * pageSize, totalCount);
+  const hasActiveFilters = Boolean(
+    search.trim() || roleFilter || statusFilter || departmentFilter || allocationFilter
+  );
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setRoleFilter("");
+    setStatusFilter("");
+    setDepartmentFilter("");
+    setAllocationFilter("");
+    setPage(1);
+  };
 
   return (
     <div className={styles.pageContainer} data-testid="employees-page">
@@ -487,10 +499,43 @@ export function EmployeesPage() {
           </div>
         ) : employees.length === 0 ? (
           <div data-testid="employees-empty-state">
-            <EmptyState
-              title="No employees found"
-              description="No staff accounts match your search or filter criteria."
-            />
+            {hasActiveFilters ? (
+              <EmptyState
+                variant="filtered"
+                icon={<IconSearch size={28} />}
+                title="No matching employees"
+                description="No staff accounts match your search or filter criteria."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleClearFilters}
+                    data-testid="employees-clear-filters-btn"
+                  >
+                    Clear Filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                variant="welcome"
+                icon={<IconUsers size={28} />}
+                title="No employees added yet"
+                description="Create your first staff account to assign projects and track weekly timesheets."
+                action={
+                  canManage ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setIsCreateOpen(true)}
+                      data-testid="employees-empty-create-btn"
+                    >
+                      Add First Employee
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
           </div>
         ) : (
           <>

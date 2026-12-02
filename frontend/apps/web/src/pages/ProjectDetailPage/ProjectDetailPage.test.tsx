@@ -710,4 +710,42 @@ describe("ProjectDetailPage", () => {
 
     expect(screen.queryByTestId("project-detail-retry-btn")).not.toBeInTheDocument();
   });
+
+  it("renders smart empty states when step filter or member search matches nothing", async () => {
+    const notStartedProject: ProjectDetailData = {
+      ...mockProjectDetail,
+      steps: [
+        {
+          id: 101,
+          key: "ENQUIRY",
+          name: "Enquiry",
+          position: 1,
+          is_custom: false,
+          status: "NOT_STARTED",
+          confirmed_at: null,
+          confirmed_by_label: null,
+        },
+      ],
+    };
+    vi.mocked(projectsApi.fetchProjectDetail).mockResolvedValue(notStartedProject);
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-page")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("step-filter-completed"));
+    expect(screen.getByTestId("project-steps-empty")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("project-steps-show-all-btn"));
+    expect(screen.getByText("Enquiry")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("member-search-input"), {
+      target: { value: "Nobody" },
+    });
+    expect(screen.getByTestId("project-members-empty")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("project-members-clear-search-btn"));
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
 });
