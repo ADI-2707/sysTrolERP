@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Badge, Button, Table, Pagination, EmptyState, TableSkeleton, useToast, type TableColumn } from "@systrol/ui";
 import { useAuth } from "../../auth";
+import { getErrorMessage } from "../../api";
 import {
   fetchEmployees,
   createEmployee,
@@ -92,11 +93,7 @@ export function EmployeesPage() {
       setEmployees(res.results || []);
       setTotalCount(res.count || 0);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to load employees list.");
-      }
+      setError(getErrorMessage(err, "Failed to load employees list."));
     } finally {
       setIsLoading(false);
     }
@@ -164,7 +161,7 @@ export function EmployeesPage() {
     } catch (err: unknown) {
       addToast({
         title: "Reset Failed",
-        description: err instanceof Error ? err.message : "Failed to reset password.",
+        description: getErrorMessage(err, "Failed to reset password."),
         type: "error",
       });
     }
@@ -188,7 +185,7 @@ export function EmployeesPage() {
     } catch (err: unknown) {
       addToast({
         title: "Reset Failed",
-        description: err instanceof Error ? err.message : "Failed to reset admin password.",
+        description: getErrorMessage(err, "Failed to reset admin password."),
         type: "error",
       });
     }

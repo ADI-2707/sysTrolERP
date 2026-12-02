@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { apiClient } from "./client";
-import { ApiClientError } from "./types";
+import { ApiClientError, getErrorMessage } from "./types";
 
 describe("ApiClient", () => {
   const originalFetch = global.fetch;
@@ -168,5 +168,25 @@ describe("ApiClient", () => {
       code: "account_locked",
       retryAfterSeconds: 120,
     });
+  });
+
+  it("extracts specific field message from getErrorMessage when Validation failed", () => {
+    const valErr = new ApiClientError(400, {
+      code: "validation_error",
+      message: "Validation failed.",
+      fields: { status: ["Cannot approve timesheet in status APPROVED."] },
+    });
+    expect(getErrorMessage(valErr, "Fallback")).toBe("Cannot approve timesheet in status APPROVED.");
+
+    const conflictErr = new ApiClientError(409, {
+      code: "conflict",
+      message: "This record conflicts with an existing record or was modified concurrently.",
+      fields: {},
+    });
+    expect(getErrorMessage(conflictErr, "Fallback")).toBe(
+      "This record conflicts with an existing record or was modified concurrently."
+    );
+    expect(getErrorMessage(new Error("Network down"), "Fallback")).toBe("Network down");
+    expect(getErrorMessage("unexpected", "Fallback")).toBe("Fallback");
   });
 });

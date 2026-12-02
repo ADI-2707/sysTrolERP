@@ -15,6 +15,7 @@ import {
   type StepStatus,
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
+import { getErrorMessage } from "../../api";
 import {
   fetchProjectDetail,
   updateStepStatus,
@@ -77,11 +78,7 @@ export function ProjectDetailPage() {
       const data = await fetchProjectDetail(id);
       setProject(data);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to load project details.");
-      }
+      setError(getErrorMessage(err, "Failed to load project details."));
     } finally {
       setIsLoading(false);
     }
@@ -116,7 +113,7 @@ export function ProjectDetailPage() {
       addToast({
         type: "error",
         title: "Update failed",
-        description: err instanceof Error ? err.message : "Failed to update step status.",
+        description: getErrorMessage(err, "Failed to update step status."),
       });
     } finally {
       setIsUpdatingStatus(false);
@@ -223,7 +220,7 @@ export function ProjectDetailPage() {
       handleCloseSkipModal();
       await loadDetail();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to skip step.";
+      const msg = getErrorMessage(err, "Failed to skip step.");
       setSkipError(msg);
       addToast({
         type: "error",
@@ -305,7 +302,7 @@ export function ProjectDetailPage() {
       handleCloseInsertModal();
       await loadDetail();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to add sub-step.";
+      const msg = getErrorMessage(err, "Failed to add sub-step.");
       setInsertError(msg);
       addToast({
         type: "error",
@@ -353,7 +350,7 @@ export function ProjectDetailPage() {
       handleCloseEditModal();
       await loadDetail();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update sub-step.";
+      const msg = getErrorMessage(err, "Failed to update sub-step.");
       setEditError(msg);
       addToast({
         type: "error",
@@ -393,7 +390,7 @@ export function ProjectDetailPage() {
       addToast({
         type: "error",
         title: "Delete failed",
-        description: err instanceof Error ? err.message : "Failed to delete sub-step.",
+        description: getErrorMessage(err, "Failed to delete sub-step."),
       });
     } finally {
       setIsDeleting(false);

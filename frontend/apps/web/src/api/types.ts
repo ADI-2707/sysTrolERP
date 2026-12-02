@@ -18,6 +18,28 @@ export class ApiClientError extends Error {
     this.fields = envelope.fields || {};
     this.retryAfterSeconds = retryAfterSeconds;
   }
+
+  getDisplayMessage(): string {
+    if (this.message && this.message !== "Validation failed.") {
+      return this.message;
+    }
+    for (const messages of Object.values(this.fields)) {
+      if (Array.isArray(messages) && messages.length > 0 && messages[0]) {
+        return messages[0];
+      }
+    }
+    return this.message || "An API error occurred";
+  }
+}
+
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiClientError) {
+    return err.getDisplayMessage() || fallback;
+  }
+  if (err instanceof Error) {
+    return err.message || fallback;
+  }
+  return fallback;
 }
 
 export interface RequestOptions {

@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import type { TimesheetData } from "../types";
+import { getErrorMessage } from "../../api";
 import { upsertCell, type UpsertCellPayload } from "../../api/timesheets";
 
 export type CellSaveStatus = "idle" | "saving" | "saved" | "error";
@@ -145,7 +146,7 @@ export function useTimesheetAutosave(
         setCellStatuses((prev) => ({ ...prev, [cellKey]: "error" }));
         setGlobalStatus("error");
 
-        const msg = err instanceof Error ? err.message : "Failed to save hours";
+        const msg = getErrorMessage(err, "Failed to save hours");
         setErrorMessage(msg);
 
         const prev = previousValuesRef.current.get(cellKey);
