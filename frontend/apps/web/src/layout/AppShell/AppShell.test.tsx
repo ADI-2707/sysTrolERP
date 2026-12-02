@@ -272,4 +272,24 @@ describe("AppShell", () => {
 
     consoleError.mockRestore();
   });
+
+  it("shows OfflineBanner inside AppShell when browser goes offline", () => {
+    const user: CurrentUser = {
+      id: 1,
+      employee_code: "SYS-0001",
+      email: "admin@systrol.com",
+      full_name: "Admin User",
+      role: "ADMIN",
+      must_change_password: false,
+    };
+
+    renderShell(user);
+    expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument();
+
+    fireEvent(window, new Event("offline"));
+    expect(screen.getByTestId("offline-banner")).toBeInTheDocument();
+
+    fireEvent(window, new Event("online"));
+    expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument();
+  });
 });
