@@ -128,6 +128,8 @@ class OwnTimesheetCellView(APIView):
 
 class OwnTimesheetBulkCellsView(APIView):
     permission_classes = [IsAuthenticatedPrincipal]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "bulk_write"
 
     def post(self, request):
         serializer = BulkCellSaveSerializer(data=request.data)
@@ -276,6 +278,8 @@ class TimesheetReturnView(APIView):
 
 class SuperAdminTimesheetOverrideView(APIView):
     permission_classes = [IsSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def put(self, request, pk):
         serializer = SuperAdminOverrideSerializer(data=request.data)

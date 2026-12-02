@@ -52,3 +52,11 @@ def test_openapi_schema_endpoint_open_in_debug():
     response = client.get(reverse("schema"))
     assert response.status_code == 200
     assert "openapi" in response.data or "info" in response.data
+
+
+@pytest.mark.django_db
+def test_health_check_exempt_from_rate_limiting():
+    client = APIClient(REMOTE_ADDR="198.51.100.77")
+    for _ in range(105):
+        response = client.get(reverse("health_check"))
+        assert response.status_code == 200

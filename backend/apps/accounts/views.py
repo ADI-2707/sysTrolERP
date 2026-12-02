@@ -32,6 +32,8 @@ def get_client_ip(request):
 class CsrfCookieView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "csrf"
 
     @method_decorator(ensure_csrf_cookie)
     def get(self, request):

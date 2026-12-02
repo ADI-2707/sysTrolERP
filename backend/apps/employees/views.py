@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminOrSuper, IsAuthenticatedPrincipal
 from apps.core.pagination import StandardPageNumberPagination
+from apps.core.throttling import DatabaseScopedRateThrottle
 from apps.employees.selectors import get_employee_by_id, list_employees
 from apps.employees.serializers import (
     EmployeeCreatedResponseSerializer,
@@ -104,6 +105,8 @@ class EmployeeDetailView(APIView):
 
 class EmployeeRevokeView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request, pk):
         user = get_employee_by_id(pk)
@@ -127,6 +130,8 @@ class EmployeeRevokeView(APIView):
 
 class EmployeeRestoreView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request, pk):
         user = get_employee_by_id(pk)
@@ -150,6 +155,8 @@ class EmployeeRestoreView(APIView):
 
 class EmployeeResetPasswordView(APIView):
     permission_classes = [IsAdminOrSuper]
+    throttle_classes = [DatabaseScopedRateThrottle]
+    throttle_scope = "admin_action"
 
     def post(self, request, pk):
         user = get_employee_by_id(pk)

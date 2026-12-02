@@ -138,3 +138,64 @@ def test_export_rate_throttle_enforced_at_20_per_minute():
 
     throttled = client.get(reverse("audit_log_export"))
     assert throttled.status_code == 429
+
+
+@pytest.mark.django_db
+def test_csrf_endpoint_rate_throttle_enforced_at_30_per_minute():
+    client = APIClient(REMOTE_ADDR="198.51.100.99")
+    for _ in range(30):
+        resp = client.get(reverse("auth_csrf"))
+        assert resp.status_code == 200
+
+    throttled = client.get(reverse("auth_csrf"))
+    assert throttled.status_code == 429
+    assert throttled.headers.get("Retry-After") is not None
+
+
+@pytest.mark.django_db
+def test_admin_action_throttle_enforced_at_30_per_minute():
+    admin = User.objects.create_user(
+        email="admthrottle@example.com",
+        employee_code="SYS-0404",
+        full_name="Admin Throttle",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    for _ in range(30):
+        resp = client.post(reverse("employee_reset_password", kwargs={"pk": 999999}), format="json")
+        assert resp.status_code == 404
+
+    throttled = client.post(
+        reverse("employee_reset_password", kwargs={"pk": 999999}), format="json"
+    )
+    assert throttled.status_code == 429
+
+
+@pytest.mark.django_db
+def test_bulk_write_and_telemetry_read_throttles_enforced_at_60_per_minute():
+    admin = User.objects.create_user(
+        email="bulktelemetry@example.com",
+        employee_code="SYS-0405",
+        full_name="Bulk Telemetry",
+        password="ValidPassword123!",
+        role=UserRole.ADMIN,
+    )
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    for _ in range(60):
+        resp = client.post(reverse("own_timesheet_cells_bulk"), {"cells": []}, format="json")
+        assert resp.status_code == 400
+
+    throttled_bulk = client.post(reverse("own_timesheet_cells_bulk"), {"cells": []}, format="json")
+    assert throttled_bulk.status_code == 429
+
+    for _ in range(60):
+        resp = client.get(reverse("telemetry_summary"))
+        assert resp.status_code == 200
+
+    throttled_telemetry = client.get(reverse("telemetry_summary"))
+    assert throttled_telemetry.status_code == 429
