@@ -109,4 +109,35 @@ describe("TelemetryDashboard", () => {
       expect(screen.getByTestId("val-total-requests")).toHaveTextContent("2,840");
     });
   });
+
+  it("displays refresh error banner while preserving stale metrics when refresh fails", async () => {
+    vi.mocked(logsApi.fetchTelemetrySummary)
+      .mockResolvedValueOnce(mockSummary)
+      .mockRejectedValueOnce(new Error("Refresh timeout"));
+
+    render(<TelemetryDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("val-total-requests")).toHaveTextContent("2,840");
+    });
+
+    fireEvent.click(screen.getByTestId("telemetry-refresh-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("telemetry-refresh-error")).toBeInTheDocument();
+      expect(screen.getByText("Refresh timeout")).toBeInTheDocument();
+      expect(screen.getByTestId("val-total-requests")).toHaveTextContent("2,840");
+    });
+
+    vi.mocked(logsApi.fetchTelemetrySummary).mockResolvedValueOnce({
+      ...mockSummary,
+      "24h": { ...mockSummary["24h"], total_requests: 3100 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("telemetry-refresh-error")).not.toBeInTheDocument();
+      expect(screen.getByTestId("val-total-requests")).toHaveTextContent("3,100");
+    });
+  });
 });

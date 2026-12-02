@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button, Spinner, Badge, Sparkline, LineChart, BarChart, Tabs, type TabItem } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import { fetchTelemetrySummary } from "../../../api/logs";
 import type { TelemetrySummaryData } from "../../types";
 import styles from "./TelemetryDashboard.module.css";
@@ -11,22 +12,21 @@ export function TelemetryDashboard() {
   const [autoRefresh, setAutoRefresh] = useState<boolean>(false);
   const [summary, setSummary] = useState<TelemetrySummaryData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadData = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
+    else setIsRefreshing(true);
     setErrorMsg(null);
     try {
       const data = await fetchTelemetrySummary();
       setSummary(data);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setErrorMsg(err.message);
-      } else {
-        setErrorMsg("Failed to load telemetry summary.");
-      }
+      setErrorMsg(getErrorMessage(err, "Failed to load telemetry summary."));
     } finally {
       if (showLoading) setIsLoading(false);
+      else setIsRefreshing(false);
     }
   }, []);
 
@@ -125,6 +125,8 @@ export function TelemetryDashboard() {
           <Button
             size="sm"
             variant="secondary"
+            loading={isRefreshing}
+            disabled={isRefreshing}
             onClick={() => loadData(false)}
             data-testid="telemetry-refresh-btn"
           >
@@ -132,6 +134,20 @@ export function TelemetryDashboard() {
           </Button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className={styles.errorAlert} role="alert" data-testid="telemetry-refresh-error">
+          <span>{errorMsg}</span>
+          <div className={styles.errorActions}>
+            <Button size="sm" variant="secondary" onClick={() => loadData(false)}>
+              Retry
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setErrorMsg(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
 
       {current && (
         <div className={styles.metricsGrid}>
