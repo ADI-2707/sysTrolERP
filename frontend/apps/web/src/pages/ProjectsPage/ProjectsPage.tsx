@@ -145,10 +145,24 @@ export function ProjectsPage() {
   return (
     <div className={styles.pageContainer} data-testid="projects-page">
       <div className={styles.headerSection}>
-        <h1 className={styles.title}>Project Management</h1>
-        <p className={styles.subtitle}>
-          Track project engineering, manufacturing, trials, and step execution.
-        </p>
+        <div className={styles.titleArea}>
+          <h1 className={styles.title}>Project Management</h1>
+          <p className={styles.subtitle}>
+            Track project engineering, manufacturing, trials, and step execution.
+          </p>
+        </div>
+        {canManageProjects && (
+          <div className={styles.headerActions}>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => setIsCreateModalOpen(true)}
+              data-testid="create-project-btn"
+            >
+              Create Project
+            </Button>
+          </div>
+        )}
       </div>
 
       {canManageProjects && (
@@ -178,8 +192,6 @@ export function ProjectsPage() {
             onActiveFilterChange={handleActiveFilterChange}
             sortFilter={sortFilter}
             onSortFilterChange={handleSortFilterChange}
-            canCreateProject={canManageProjects}
-            onCreateProject={() => setIsCreateModalOpen(true)}
           />
 
           {error && (
