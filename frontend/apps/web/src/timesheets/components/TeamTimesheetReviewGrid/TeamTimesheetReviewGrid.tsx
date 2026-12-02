@@ -232,20 +232,7 @@ export function TeamTimesheetReviewGrid({
                 const isNothingToOverride = ts.status === "OPEN" && (isNaN(totalHoursNum) || totalHoursNum === 0);
                 const isSuperAdminEmployee = ts.employee.code === "9999";
 
-                const hasActiveFilters = Boolean(
-    currentSearch.trim() || currentStatus !== "ALL" || currentDepartment || allPending
-  );
-
-  const handleClearFilters = () => {
-    handleSearchChange("");
-    handleStatusChange("ALL");
-    handleDepartmentChange("");
-    if (allPending && onAllPendingChange) {
-      onAllPendingChange(false);
-    }
-  };
-
-  return (
+                return (
                   <tr key={ts.id} className={styles.tr} data-testid={`timesheet-row-${ts.id}`}>
                     <td className={styles.td}>
                       <div className={styles.employeeInfo}>
