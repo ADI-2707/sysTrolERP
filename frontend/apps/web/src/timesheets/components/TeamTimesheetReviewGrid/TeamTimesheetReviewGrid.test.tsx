@@ -399,4 +399,23 @@ describe("TeamTimesheetReviewGrid", () => {
     expect(screen.queryByTestId("review-btn-999")).not.toBeInTheDocument();
     expect(screen.queryByTestId("override-btn-999")).not.toBeInTheDocument();
   });
+
+  it("renders EmptyState with Clear Filters when filtered review list is empty", () => {
+    render(
+      <TeamTimesheetReviewGrid
+        timesheets={mockTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByTestId("search-employee-input"), {
+      target: { value: "Nobody" },
+    });
+
+    expect(screen.getByTestId("review-grid-empty-state")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("review-clear-filters-btn"));
+
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
 });

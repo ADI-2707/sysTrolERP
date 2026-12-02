@@ -222,4 +222,22 @@ describe("AuthEventsTableView", () => {
       vi.useRealTimers();
     }
   });
+
+  it("renders Reset Filters button in empty state when filters are active", async () => {
+    vi.mocked(logsApi.fetchAuditLogs).mockResolvedValueOnce({
+      next: null,
+      previous: null,
+      results: [],
+    });
+    const onResetFilters = vi.fn();
+
+    render(<AuthEventsTableView search="missing" hasActiveFilters={true} onResetFilters={onResetFilters} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("auth-reset-filters-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("auth-reset-filters-btn"));
+    expect(onResetFilters).toHaveBeenCalledTimes(1);
+  });
 });

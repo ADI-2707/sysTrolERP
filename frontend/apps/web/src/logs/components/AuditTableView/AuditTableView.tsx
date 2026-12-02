@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, IconLogs, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
@@ -13,6 +13,8 @@ export interface AuditTableViewProps {
   entityTypeFilter?: string;
   startDate?: string;
   endDate?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function AuditTableView({
@@ -22,6 +24,8 @@ export function AuditTableView({
   entityTypeFilter = "",
   startDate = "",
   endDate = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: AuditTableViewProps) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -182,8 +186,30 @@ export function AuditTableView({
         ) : logs.length === 0 ? (
           <div data-testid="audit-empty-state">
             <EmptyState
+              variant={hasActiveFilters ? "filtered" : "default"}
+              icon={<IconLogs size={28} />}
               title="No audit events found"
-              description="No audit records match the current filter criteria."
+              description={
+                hasActiveFilters
+                  ? "No audit records match the current filter criteria."
+                  : "No audit events have been recorded yet."
+              }
+              action={
+                hasActiveFilters && onResetFilters ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onResetFilters}
+                    data-testid="audit-reset-filters-btn"
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void loadLogs(currentCursor)}>
+                    Refresh
+                  </Button>
+                )
+              }
             />
           </div>
         ) : (

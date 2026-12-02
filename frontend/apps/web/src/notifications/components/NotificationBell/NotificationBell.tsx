@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, type UIEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, IconBell, Skeleton, useOptionalToast } from "@systrol/ui";
+import { Button, EmptyState, IconBell, Skeleton, useOptionalToast } from "@systrol/ui";
 import { getErrorMessage } from "../../../api";
 import {
   fetchNotifications,
@@ -280,7 +280,12 @@ export function NotificationBell() {
               </Button>
             </div>
           ) : notifications.length === 0 ? (
-            <div className={styles.emptyState}>No notifications</div>
+            <EmptyState
+              icon={<IconBell size={24} />}
+              title="You're all caught up"
+              description="No notifications at this time."
+              testId="notification-empty-state"
+            />
           ) : (
             <ul
               className={styles.list}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, IconActivity, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchRequestLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { RequestLogItem } from "../../types";
@@ -13,6 +13,8 @@ export interface RequestsTableViewProps {
   minDurationFilter?: string;
   startDate?: string;
   endDate?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function RequestsTableView({
@@ -23,6 +25,8 @@ export function RequestsTableView({
   minDurationFilter = "",
   startDate = "",
   endDate = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: RequestsTableViewProps) {
   const [requests, setRequests] = useState<RequestLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -220,8 +224,30 @@ export function RequestsTableView({
         ) : requests.length === 0 ? (
           <div data-testid="requests-empty-state">
             <EmptyState
+              variant={hasActiveFilters ? "filtered" : "default"}
+              icon={<IconActivity size={28} />}
               title="No requests recorded"
-              description="No HTTP request telemetry matches the current filters."
+              description={
+                hasActiveFilters
+                  ? "No HTTP request telemetry matches the current filters."
+                  : "No HTTP request telemetry has been captured yet."
+              }
+              action={
+                hasActiveFilters && onResetFilters ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onResetFilters}
+                    data-testid="requests-reset-filters-btn"
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void loadRequests(currentCursor)}>
+                    Refresh
+                  </Button>
+                )
+              }
             />
           </div>
         ) : (

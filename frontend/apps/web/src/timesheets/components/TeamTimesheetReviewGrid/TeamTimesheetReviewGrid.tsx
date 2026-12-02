@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Button, Pagination } from "@systrol/ui";
+import { Button, EmptyState, IconClock, Pagination } from "@systrol/ui";
 import type { TeamTimesheetItem, TimesheetStatus } from "../../types";
 import { SuperAdminOverrideModal } from "../SuperAdminOverrideModal";
 import { TimesheetReviewDrawer } from "../TimesheetReviewDrawer";
@@ -106,6 +106,19 @@ export function TeamTimesheetReviewGrid({
     setOverrideItem(null);
   };
 
+  const hasActiveFilters = Boolean(
+    currentSearch.trim() || currentStatus !== "ALL" || currentDepartment || allPending
+  );
+
+  const handleClearFilters = () => {
+    handleSearchChange("");
+    handleStatusChange("ALL");
+    handleDepartmentChange("");
+    if (allPending && onAllPendingChange) {
+      onAllPendingChange(false);
+    }
+  };
+
   return (
     <div
       className={[styles.container, className].filter(Boolean).join(" ")}
@@ -183,7 +196,33 @@ export function TeamTimesheetReviewGrid({
             {filteredTimesheets.length === 0 ? (
               <tr>
                 <td colSpan={6} className={styles.emptyState}>
-                  {isLoading ? "Loading team timesheets..." : "No matching timesheets found."}
+                  {isLoading ? (
+                    "Loading team timesheets..."
+                  ) : (
+                    <EmptyState
+                      variant={hasActiveFilters ? "filtered" : "default"}
+                      icon={<IconClock size={24} />}
+                      title="No matching timesheets found."
+                      description={
+                        hasActiveFilters
+                          ? "Try clearing your search, status, or department filters."
+                          : "No team timesheets are available for this week."
+                      }
+                      testId="review-grid-empty-state"
+                      action={
+                        hasActiveFilters ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={handleClearFilters}
+                            data-testid="review-clear-filters-btn"
+                          >
+                            Clear Filters
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  )}
                 </td>
               </tr>
             ) : (
@@ -193,7 +232,20 @@ export function TeamTimesheetReviewGrid({
                 const isNothingToOverride = ts.status === "OPEN" && (isNaN(totalHoursNum) || totalHoursNum === 0);
                 const isSuperAdminEmployee = ts.employee.code === "9999";
 
-                return (
+                const hasActiveFilters = Boolean(
+    currentSearch.trim() || currentStatus !== "ALL" || currentDepartment || allPending
+  );
+
+  const handleClearFilters = () => {
+    handleSearchChange("");
+    handleStatusChange("ALL");
+    handleDepartmentChange("");
+    if (allPending && onAllPendingChange) {
+      onAllPendingChange(false);
+    }
+  };
+
+  return (
                   <tr key={ts.id} className={styles.tr} data-testid={`timesheet-row-${ts.id}`}>
                     <td className={styles.td}>
                       <div className={styles.employeeInfo}>

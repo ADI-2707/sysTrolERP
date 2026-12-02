@@ -248,6 +248,8 @@ describe("NotificationBell", () => {
 
     await waitFor(() => {
       expect(screen.queryByTestId("notification-skeleton-list")).not.toBeInTheDocument();
+      expect(screen.getByTestId("notification-empty-state")).toBeInTheDocument();
+      expect(screen.getByText("You're all caught up")).toBeInTheDocument();
     });
   });
 

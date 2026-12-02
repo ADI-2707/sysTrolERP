@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, IconShield, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchAuditLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { AuditLogItem } from "../../types";
@@ -11,6 +11,8 @@ export interface AuthEventsTableViewProps {
   actionFilter?: string;
   startDate?: string;
   endDate?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 const ALL_AUTH_ACTIONS = [
@@ -29,6 +31,8 @@ export function AuthEventsTableView({
   actionFilter = "",
   startDate = "",
   endDate = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: AuthEventsTableViewProps) {
   const [events, setEvents] = useState<AuditLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -194,12 +198,25 @@ export function AuthEventsTableView({
 
       {!isLoading && !errorMsg && events.length === 0 && (
         <EmptyState
+          variant={hasActiveFilters ? "filtered" : "default"}
+          icon={<IconShield size={28} />}
           title="No authentication events found"
           description="Try broadening your search or clearing date and action filters."
           action={
-            <Button size="sm" variant="secondary" onClick={() => loadEvents()}>
-              Refresh
-            </Button>
+            hasActiveFilters && onResetFilters ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={onResetFilters}
+                data-testid="auth-reset-filters-btn"
+              >
+                Reset Filters
+              </Button>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => loadEvents()}>
+                Refresh
+              </Button>
+            )
           }
         />
       )}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn } from "@systrol/ui";
+import { Table, Button, Spinner, EmptyState, IconError, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchErrorLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { ErrorLogItem } from "../../types";
@@ -9,11 +9,15 @@ import styles from "./ErrorsTableView.module.css";
 export interface ErrorsTableViewProps {
   search?: string;
   errorClassFilter?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function ErrorsTableView({
   search = "",
   errorClassFilter = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: ErrorsTableViewProps) {
   const [errors, setErrors] = useState<ErrorLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -169,8 +173,30 @@ export function ErrorsTableView({
         ) : errors.length === 0 ? (
           <div data-testid="errors-empty-state">
             <EmptyState
+              variant={hasActiveFilters ? "filtered" : "default"}
+              icon={<IconError size={28} />}
               title="No errors recorded"
-              description="No application errors match the selected filter criteria."
+              description={
+                hasActiveFilters
+                  ? "No application errors match the selected filter criteria."
+                  : "No application errors have been recorded."
+              }
+              action={
+                hasActiveFilters && onResetFilters ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onResetFilters}
+                    data-testid="errors-reset-filters-btn"
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void loadErrors(currentCursor)}>
+                    Refresh
+                  </Button>
+                )
+              }
             />
           </div>
         ) : (
