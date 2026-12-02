@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo, type FormEvent } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, type FormEvent } from "react";
 import { Button, FormField, Input, Spinner, useToast } from "@systrol/ui";
 import { useAuth } from "../../../auth";
+import { getErrorMessage } from "../../../api";
 import { fetchTimesheetPolicy, updateTimesheetPolicy } from "../../../api/timesheetPolicy";
 import type { TimesheetPolicyData } from "../../../timesheets/types";
 import styles from "./TimesheetPolicyEditor.module.css";
@@ -19,7 +20,16 @@ export function TimesheetPolicyEditor() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const isDirty = useMemo(() => {
     if (!policy) return false;
@@ -33,44 +43,39 @@ export function TimesheetPolicyEditor() {
     );
   }, [policy, startTime, endTime, regularHours, breakHours, hourStep, overtimeThreshold]);
 
-  useEffect(() => {
+  const loadPolicy = useCallback(async () => {
     if (!isSuperAdmin) {
       setIsLoading(false);
       return;
     }
 
-    let isMounted = true;
-    async function loadPolicy() {
-      setIsLoading(true);
-      setErrorMessage(null);
-      try {
-        const data = await fetchTimesheetPolicy();
-        if (isMounted) {
-          setPolicy(data);
-          setStartTime(data.standard_start_time || "09:00:00");
-          setEndTime(data.standard_end_time || "18:00:00");
-          setRegularHours(data.daily_regular_hours || "8.00");
-          setBreakHours(data.break_duration_hours || "1.00");
-          setHourStep(data.hour_step || "0.25");
-          setOvertimeThreshold(data.overtime_threshold_daily || "8.00");
-        }
-      } catch (err: unknown) {
-        if (isMounted) {
-          if (err instanceof Error) {
-            setErrorMessage(err.message);
-          } else {
-            setErrorMessage("Failed to load timesheet policy.");
-          }
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchTimesheetPolicy();
+      if (isMountedRef.current) {
+        setPolicy(data);
+        setStartTime(data.standard_start_time || "09:00:00");
+        setEndTime(data.standard_end_time || "18:00:00");
+        setRegularHours(data.daily_regular_hours || "8.00");
+        setBreakHours(data.break_duration_hours || "1.00");
+        setHourStep(data.hour_step || "0.25");
+        setOvertimeThreshold(data.overtime_threshold_daily || "8.00");
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        setLoadError(getErrorMessage(err, "Failed to load timesheet policy."));
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsLoading(false);
       }
     }
-    loadPolicy();
-    return () => {
-      isMounted = false;
-    };
   }, [isSuperAdmin]);
+
+  useEffect(() => {
+    void loadPolicy();
+  }, [loadPolicy]);
 
   if (!isSuperAdmin) {
     return null;
@@ -78,7 +83,7 @@ export function TimesheetPolicyEditor() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    setSaveError(null);
     setIsSubmitting(true);
 
     try {
@@ -98,11 +103,7 @@ export function TimesheetPolicyEditor() {
         description: "Company timesheet standard hours and rules saved successfully.",
       });
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Failed to update timesheet policy.");
-      }
+      setSaveError(getErrorMessage(err, "Failed to update timesheet policy."));
     } finally {
       setIsSubmitting(false);
     }
@@ -116,6 +117,31 @@ export function TimesheetPolicyEditor() {
     );
   }
 
+  if (loadError && !policy) {
+    return (
+      <div className={styles.container} data-testid="timesheet-policy-editor">
+        <div className={styles.header}>
+          <h2 className={styles.title}>Timesheet Standard Policy</h2>
+          <p className={styles.subtitle}>
+            Define baseline workday hours, break spans, grid rounding increments, and daily overtime thresholds.
+          </p>
+        </div>
+        <div role="alert" className={styles.loadErrorAlert} data-testid="policy-load-error">
+          <span>{loadError}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => void loadPolicy()}
+            data-testid="policy-retry-btn"
+          >
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container} data-testid="timesheet-policy-editor">
       <div className={styles.header}>
@@ -125,9 +151,9 @@ export function TimesheetPolicyEditor() {
         </p>
       </div>
 
-      {errorMessage && (
+      {saveError && (
         <div role="alert" className={styles.errorAlert} data-testid="policy-error-alert">
-          {errorMessage}
+          {saveError}
         </div>
       )}
 

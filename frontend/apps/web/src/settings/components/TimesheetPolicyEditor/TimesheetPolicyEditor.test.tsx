@@ -136,4 +136,38 @@ describe("TimesheetPolicyEditor", () => {
       expect(screen.getByText("Daily regular hours must be greater than zero.")).toBeInTheDocument();
     });
   });
+
+  it("hides form and offers retry when initial policy load fails", async () => {
+    vi.mocked(authHook.useAuth).mockReturnValue({
+      user: null,
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: true,
+      isAdmin: false,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+
+    vi.mocked(policyApi.fetchTimesheetPolicy)
+      .mockRejectedValueOnce(new Error("Policy service down"))
+      .mockResolvedValueOnce(mockPolicy);
+
+    renderEditor();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("policy-load-error")).toBeInTheDocument();
+      expect(screen.getByText("Policy service down")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("input-regular-hours")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("policy-retry-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("input-regular-hours")).toBeInTheDocument();
+    });
+  });
 });
