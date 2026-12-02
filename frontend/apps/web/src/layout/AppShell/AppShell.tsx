@@ -216,7 +216,7 @@ export function AppShell({ breadcrumbs }: AppShellProps) {
         />
 
         <main className={styles.contentArea}>
-          <ErrorBoundary>
+          <ErrorBoundary resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
         </main>
