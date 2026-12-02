@@ -8,14 +8,17 @@ import {
   Modal,
   Input,
   FormField,
+  EmptyState,
   useToast,
   useUiLock,
   IconChevronLeft,
+  IconLock,
+  IconSearch,
   type StepperItem,
   type StepStatus,
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
-import { getErrorMessage } from "../../api";
+import { ApiClientError, getErrorMessage } from "../../api";
 import {
   fetchProjectDetail,
   updateStepStatus,
@@ -46,6 +49,7 @@ export function ProjectDetailPage() {
   const [project, setProject] = useState<ProjectDetailData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const [stepToComplete, setStepToComplete] = useState<ProjectStepDetail | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
@@ -74,10 +78,14 @@ export function ProjectDetailPage() {
     if (!id) return;
     setIsLoading(true);
     setError(null);
+    setErrorStatus(null);
     try {
       const data = await fetchProjectDetail(id);
       setProject(data);
     } catch (err: unknown) {
+      if (err instanceof ApiClientError) {
+        setErrorStatus(err.status);
+      }
       setError(getErrorMessage(err, "Failed to load project details."));
     } finally {
       setIsLoading(false);
@@ -453,6 +461,62 @@ export function ProjectDetailPage() {
   }
 
   if (error || !project) {
+    if (errorStatus === 404 || (!error && !project)) {
+      return (
+        <div className={styles.pageContainer} data-testid="project-detail-not-found">
+          <div className={styles.topBar}>
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={() => navigate("/projects")}
+              data-testid="back-to-projects-btn"
+            >
+              <IconChevronLeft size={16} />
+              <span>Back to Projects</span>
+            </button>
+          </div>
+          <EmptyState
+            icon={<IconSearch size={32} />}
+            title="Project Not Found"
+            description="The project you requested does not exist or may have been removed."
+            action={
+              <Button variant="primary" onClick={() => navigate("/projects")}>
+                Back to Projects
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
+    if (errorStatus === 403) {
+      return (
+        <div className={styles.pageContainer} data-testid="project-detail-forbidden">
+          <div className={styles.topBar}>
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={() => navigate("/projects")}
+              data-testid="back-to-projects-btn"
+            >
+              <IconChevronLeft size={16} />
+              <span>Back to Projects</span>
+            </button>
+          </div>
+          <EmptyState
+            icon={<IconLock size={32} />}
+            title="Access Restricted"
+            description="You do not have permission to view this project."
+            action={
+              <Button variant="primary" onClick={() => navigate("/projects")}>
+                Back to Projects
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
       <div className={styles.pageContainer} data-testid="project-detail-error">
         <div className={styles.topBar}>
@@ -467,7 +531,7 @@ export function ProjectDetailPage() {
           </button>
         </div>
         <div role="alert" className={styles.errorAlert}>
-          <span>{error || "Project not found."}</span>
+          <span>{error || "Failed to load project details."}</span>
           <Button
             size="sm"
             variant="secondary"

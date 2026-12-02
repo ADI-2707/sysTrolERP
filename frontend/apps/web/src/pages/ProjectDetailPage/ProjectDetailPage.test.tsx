@@ -674,4 +674,40 @@ describe("ProjectDetailPage", () => {
       );
     });
   });
+
+  it("renders dedicated 404 state without retry when project is not found", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockRejectedValueOnce(
+      new ApiClientError(404, {
+        code: "not_found",
+        message: "Not found.",
+        fields: {},
+      })
+    );
+    renderComponent("999");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-not-found")).toBeInTheDocument();
+      expect(screen.getByText("Project Not Found")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("project-detail-retry-btn")).not.toBeInTheDocument();
+  });
+
+  it("renders dedicated 403 state without retry when access is forbidden", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockRejectedValueOnce(
+      new ApiClientError(403, {
+        code: "permission_denied",
+        message: "Forbidden.",
+        fields: {},
+      })
+    );
+    renderComponent("2");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-forbidden")).toBeInTheDocument();
+      expect(screen.getByText("Access Restricted")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("project-detail-retry-btn")).not.toBeInTheDocument();
+  });
 });
