@@ -143,48 +143,48 @@ test.describe("Standardized Page States", () => {
       });
     });
 
-    await page.route("**/api/projects/999/", async (route) => {
-      await route.fulfill({
-        status: 404,
-        contentType: "application/json",
-        body: JSON.stringify({ code: "not_found", message: "Not found.", fields: {} }),
-      });
-    });
-
-    await page.route("**/api/projects/1/", async (route) => {
-      if (failProjectDetail) {
+    await page.route("**/api/projects/**", async (route) => {
+      const url = route.request().url();
+      if (url.includes("/api/projects/999/")) {
         await route.fulfill({
-          status: 500,
+          status: 404,
           contentType: "application/json",
-          body: JSON.stringify({ code: "server_error", message: "Temporary error.", fields: {} }),
+          body: JSON.stringify({ code: "not_found", message: "Not found.", fields: {} }),
         });
         return;
       }
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          id: 1,
-          code: "PRJ-01",
-          name: "Rolling Mill",
-          slug: "rolling-mill",
-          client_name: "Apex Steel",
-          description: "Mill installation",
-          is_active: true,
-          status: "IN_PROGRESS",
-          creator: { id: 1, employee_code: "0001", full_name: "Admin Alice" },
-          created_at: "2026-11-10T10:00:00Z",
-          completion_percentage: 0,
-          total_steps: 0,
-          completed_steps: 0,
-          steps: [],
-          members: [],
-        }),
-      });
-    });
-
-    await page.route("**/api/projects/**", async (route) => {
-      const url = route.request().url();
+      if (url.includes("/api/projects/1/")) {
+        if (failProjectDetail) {
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ code: "server_error", message: "Temporary error.", fields: {} }),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: 1,
+            code: "PRJ-01",
+            name: "Rolling Mill",
+            slug: "rolling-mill",
+            client_name: "Apex Steel",
+            description: "Mill installation",
+            is_active: true,
+            status: "IN_PROGRESS",
+            creator: { id: 1, employee_code: "0001", full_name: "Admin Alice" },
+            created_at: "2026-11-10T10:00:00Z",
+            completion_percentage: 0,
+            total_steps: 0,
+            completed_steps: 0,
+            steps: [],
+            members: [],
+          }),
+        });
+        return;
+      }
       if (url.includes("status=COMPLETED")) {
         await route.fulfill({
           status: 200,
