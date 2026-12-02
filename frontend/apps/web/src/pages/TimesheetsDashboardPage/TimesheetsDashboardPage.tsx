@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Button, EmptyState, IconCalendar, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
+import { Button, EmptyState, IconCalendar, Spinner, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
 import { getErrorMessage, isAbortError } from "../../api";
 import { useAuth } from "../../auth";
 import { useWeekNavigation } from "../../timesheets/hooks/useWeekNavigation";
@@ -66,9 +66,13 @@ export function TimesheetsDashboardPage() {
   const [totalReviewCount, setTotalReviewCount] = useState<number>(0);
   const [healthData, setHealthData] = useState<HealthCheckData | null>(null);
   const [telemetryData, setTelemetryData] = useState<TelemetrySummaryData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isOwnLoading, setIsOwnLoading] = useState(!isSuper);
+  const [isTeamLoading, setIsTeamLoading] = useState(canReviewTeam);
   const [processingId, setProcessingId] = useState<number | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [ownError, setOwnError] = useState<string | null>(null);
+  const [teamError, setTeamError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const handleReviewSearchChange = (val: string) => {
@@ -97,59 +101,92 @@ export function TimesheetsDashboardPage() {
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
       const reqOptions = signal ? { signal } : undefined;
-      setIsLoading(true);
-      setLoadError(null);
-      try {
-        if (!isSuper) {
-          const tsData = await fetchOwnTimesheet(currentWeekStart, reqOptions);
-          setOwnTimesheet(tsData);
+      if (!isSuper) {
+        setIsOwnLoading(true);
+        setOwnError(null);
+      }
+      if (canReviewTeam) {
+        setIsTeamLoading(true);
+        setTeamError(null);
+        setSummaryError(null);
+      }
+      if (isSuper) {
+        setTelemetryError(null);
+      }
+
+      const teamParams: {
+        week?: string;
+        page: number;
+        page_size: number;
+        search?: string;
+        status?: string;
+        department?: string;
+        all_pending?: boolean;
+      } = {
+        page: reviewPage,
+        page_size: reviewPageSize,
+      };
+      if (!reviewAllPending) {
+        teamParams.week = currentWeekStart;
+      } else {
+        teamParams.all_pending = true;
+      }
+      if (debouncedReviewSearch.trim()) teamParams.search = debouncedReviewSearch.trim();
+      if (!reviewAllPending && reviewStatus !== "ALL") teamParams.status = reviewStatus;
+      if (reviewDepartment) teamParams.department = reviewDepartment;
+
+      const [ownRes, sumRes, teamRes, healthRes, telRes] = await Promise.allSettled([
+        !isSuper ? fetchOwnTimesheet(currentWeekStart, reqOptions) : Promise.resolve(null),
+        canReviewTeam ? fetchTimesheetSummary(currentWeekStart, reqOptions) : Promise.resolve(null),
+        canReviewTeam ? fetchTeamTimesheets(teamParams, reqOptions) : Promise.resolve(null),
+        isSuper ? fetchHealthCheck(reqOptions) : Promise.resolve(null),
+        isSuper ? fetchTelemetrySummary(reqOptions) : Promise.resolve(null),
+      ]);
+
+      if (signal?.aborted) return;
+
+      if (!isSuper) {
+        if (ownRes.status === "fulfilled") {
+          setOwnTimesheet(ownRes.value);
+        } else if (!isAbortError(ownRes.reason)) {
+          setOwnError(getErrorMessage(ownRes.reason, "Failed to load timesheet data. Please try again."));
+        }
+        setIsOwnLoading(false);
+      }
+
+      if (canReviewTeam) {
+        if (sumRes.status === "fulfilled") {
+          setAdminSummary(sumRes.value);
+        } else if (!isAbortError(sumRes.reason)) {
+          setSummaryError(getErrorMessage(sumRes.reason, "Failed to load summary metrics."));
         }
 
-        if (canReviewTeam) {
-          const teamParams: {
-            week?: string;
-            page: number;
-            page_size: number;
-            search?: string;
-            status?: string;
-            department?: string;
-            all_pending?: boolean;
-          } = {
-            page: reviewPage,
-            page_size: reviewPageSize,
-          };
-          if (!reviewAllPending) {
-            teamParams.week = currentWeekStart;
-          } else {
-            teamParams.all_pending = true;
-          }
-          if (debouncedReviewSearch.trim()) teamParams.search = debouncedReviewSearch.trim();
-          if (!reviewAllPending && reviewStatus !== "ALL") teamParams.status = reviewStatus;
-          if (reviewDepartment) teamParams.department = reviewDepartment;
-
-          const [sumData, teamData] = await Promise.all([
-            fetchTimesheetSummary(currentWeekStart, reqOptions),
-            fetchTeamTimesheets(teamParams, reqOptions),
-          ]);
-          setAdminSummary(sumData);
-          setTeamTimesheets(teamData.results || []);
-          setTotalReviewCount(teamData.count || 0);
+        if (teamRes.status === "fulfilled" && teamRes.value) {
+          setTeamTimesheets(teamRes.value.results || []);
+          setTotalReviewCount(teamRes.value.count || 0);
+        } else if (teamRes.status === "rejected" && !isAbortError(teamRes.reason)) {
+          setTeamError(getErrorMessage(teamRes.reason, "Failed to load team timesheets."));
         }
+        setIsTeamLoading(false);
+      }
 
-        if (isSuper) {
-          const [hData, tData] = await Promise.all([
-            fetchHealthCheck(reqOptions),
-            fetchTelemetrySummary(reqOptions),
-          ]);
-          setHealthData(hData);
-          setTelemetryData(tData);
+      if (isSuper) {
+        let telFailed = false;
+        let firstTelReason: unknown = null;
+        if (healthRes.status === "fulfilled" && healthRes.value) {
+          setHealthData(healthRes.value);
+        } else if (healthRes.status === "rejected" && !isAbortError(healthRes.reason)) {
+          telFailed = true;
+          firstTelReason = healthRes.reason;
         }
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        setLoadError(getErrorMessage(err, "Failed to load timesheet data. Please try again."));
-      } finally {
-        if (!signal?.aborted) {
-          setIsLoading(false);
+        if (telRes.status === "fulfilled" && telRes.value) {
+          setTelemetryData(telRes.value);
+        } else if (telRes.status === "rejected" && !isAbortError(telRes.reason)) {
+          telFailed = true;
+          if (!firstTelReason) firstTelReason = telRes.reason;
+        }
+        if (telFailed) {
+          setTelemetryError(getErrorMessage(firstTelReason, "Failed to load system telemetry."));
         }
       }
     },
@@ -326,7 +363,8 @@ export function TimesheetsDashboardPage() {
     }
   };
 
-  const visibleError = loadError || actionError;
+  const activeLoadError = activeTab === "team" ? teamError : ownError;
+  const visibleError = activeLoadError || actionError;
 
   return (
     <div className={styles.pageContainer} data-testid="timesheets-dashboard-page">
@@ -348,7 +386,7 @@ export function TimesheetsDashboardPage() {
       {visibleError && (
         <div role="alert" className={styles.errorBanner} data-testid="timesheets-error-banner">
           <span>{visibleError}</span>
-          {loadError ? (
+          {activeLoadError ? (
             <Button variant="secondary" size="sm" onClick={() => void loadData()}>
               Retry
             </Button>
@@ -374,9 +412,27 @@ export function TimesheetsDashboardPage() {
           id="tabpanel-my"
           aria-labelledby="tab-my"
           className={styles.tabPanel}
+          aria-busy={isOwnLoading}
         >
           {ownTimesheet ? (
             <>
+              {isOwnLoading && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="own-timesheet-refetching"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "var(--space-2)",
+                    fontSize: "var(--font-size-xs)",
+                    color: "var(--color-neutral-60-text-muted)",
+                  }}
+                >
+                  <Spinner size="sm" />
+                  <span>Loading week data...</span>
+                </div>
+              )}
               <DashboardSummaryCards timesheet={activeTimesheet} />
               <TimesheetGrid
                 timesheet={activeTimesheet}
@@ -404,11 +460,11 @@ export function TimesheetsDashboardPage() {
                 globalStatus={globalStatus}
               />
             </>
-          ) : isLoading ? (
+          ) : isOwnLoading ? (
             <div className={styles.loadingPlaceholder}>
               <TimesheetGridSkeleton />
             </div>
-          ) : !loadError ? (
+          ) : !ownError ? (
             <div className={styles.loadingPlaceholder}>
               <EmptyState
                 icon={<IconCalendar size={28} />}
@@ -433,8 +489,24 @@ export function TimesheetsDashboardPage() {
           aria-labelledby="tab-team"
           className={styles.tabPanel}
         >
+          {isSuper && telemetryError && (
+            <div role="alert" className={styles.errorBanner} data-testid="telemetry-partial-error">
+              <span>{telemetryError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadData()}>
+                Retry
+              </Button>
+            </div>
+          )}
           {isSuper && (
             <SystemTelemetryCards health={healthData} telemetry={telemetryData} />
+          )}
+          {summaryError && (
+            <div role="alert" className={styles.errorBanner} data-testid="summary-partial-error">
+              <span>{summaryError}</span>
+              <Button variant="secondary" size="sm" onClick={() => void loadData()}>
+                Retry
+              </Button>
+            </div>
           )}
           {adminSummary && <DashboardSummaryCards adminSummary={adminSummary} />}
           <TeamTimesheetReviewGrid
@@ -443,7 +515,7 @@ export function TimesheetsDashboardPage() {
             onReturn={handleReturnTeamTimesheet}
             onOverride={handleOverrideTeamTimesheet}
             isSuper={isSuper}
-            isLoading={isLoading}
+            isLoading={isTeamLoading}
             isProcessingId={processingId}
             page={reviewPage}
             pageSize={reviewPageSize}

@@ -418,4 +418,30 @@ describe("TeamTimesheetReviewGrid", () => {
 
     expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
   });
+
+  it("renders TableSkeleton on initial load and refetch banner when rows exist", () => {
+    const { rerender } = render(
+      <TeamTimesheetReviewGrid
+        timesheets={[]}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        isLoading={true}
+      />
+    );
+
+    expect(screen.getByTestId("review-grid-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
+
+    rerender(
+      <TeamTimesheetReviewGrid
+        timesheets={mockTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        isLoading={true}
+      />
+    );
+
+    expect(screen.getByTestId("review-grid-refetching")).toBeInTheDocument();
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
 });
