@@ -32,9 +32,6 @@ const SettingsPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
 );
-const ComponentGallery = lazy(() =>
-  import("./gallery").then((m) => ({ default: m.ComponentGallery }))
-);
 
 function RouteLoadingFallback() {
   return (
@@ -77,7 +74,6 @@ export function AppContent() {
                   <Route path="/audit" element={<LogsPage />} />
                   <Route path="/logs" element={<Navigate to="/audit" replace />} />
                 </Route>
-                <Route path="/gallery" element={<ComponentGallery />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
