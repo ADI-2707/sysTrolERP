@@ -221,4 +221,75 @@ describe("AppShell", () => {
     expect(within(sidebar).getByText("System Logs")).toBeInTheDocument();
     expect(within(sidebar).getByText("Settings")).toBeInTheDocument();
   });
+
+  it("resets route ErrorBoundary automatically when navigating to another route", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    function CrashView(): JSX.Element {
+      throw new Error("Route crash");
+    }
+
+    const user: CurrentUser = {
+      id: 1,
+      employee_code: "SYS-0001",
+      email: "admin@systrol.com",
+      full_name: "Admin User",
+      role: "ADMIN",
+      must_change_password: false,
+    };
+
+    vi.spyOn(authModule, "useAuth").mockReturnValue({
+      user,
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: mockLogout,
+      refreshUser: vi.fn(),
+    });
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/crash"]}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/crash" element={<CrashView />} />
+              <Route path="/projects" element={<div>Projects View</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Project Management" }));
+    expect(screen.getByText("Projects View")).toBeInTheDocument();
+
+    consoleError.mockRestore();
+  });
+
+  it("shows OfflineBanner inside AppShell when browser goes offline", () => {
+    const user: CurrentUser = {
+      id: 1,
+      employee_code: "SYS-0001",
+      email: "admin@systrol.com",
+      full_name: "Admin User",
+      role: "ADMIN",
+      must_change_password: false,
+    };
+
+    renderShell(user);
+    expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument();
+
+    fireEvent(window, new Event("offline"));
+    expect(screen.getByTestId("offline-banner")).toBeInTheDocument();
+
+    fireEvent(window, new Event("online"));
+    expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument();
+  });
 });

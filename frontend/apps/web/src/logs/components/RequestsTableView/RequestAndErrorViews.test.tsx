@@ -76,6 +76,7 @@ describe("RequestsTableView", () => {
     render(<RequestsTableView />);
 
     expect(screen.getByTestId("requests-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("req-method-1")).toHaveTextContent("POST");
@@ -146,6 +147,7 @@ describe("ErrorsTableView and ErrorDetailDrawer", () => {
     render(<ErrorsTableView />);
 
     expect(screen.getByTestId("errors-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("error-class-10")).toHaveTextContent("ValidationError");
@@ -246,5 +248,37 @@ describe("ErrorsTableView and ErrorDetailDrawer", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renders filtered empty states with Reset Filters for requests and errors", async () => {
+    vi.mocked(logsApi.fetchRequestLogs).mockResolvedValueOnce({
+      next: null,
+      previous: null,
+      results: [],
+    });
+    vi.mocked(logsApi.fetchErrorLogs).mockResolvedValueOnce({
+      next: null,
+      previous: null,
+      results: [],
+    });
+    const onResetReq = vi.fn();
+    const onResetErr = vi.fn();
+
+    render(
+      <>
+        <RequestsTableView hasActiveFilters={true} onResetFilters={onResetReq} />
+        <ErrorsTableView hasActiveFilters={true} onResetFilters={onResetErr} />
+      </>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("requests-reset-filters-btn")).toBeInTheDocument();
+      expect(screen.getByTestId("errors-reset-filters-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("requests-reset-filters-btn"));
+    fireEvent.click(screen.getByTestId("errors-reset-filters-btn"));
+    expect(onResetReq).toHaveBeenCalledTimes(1);
+    expect(onResetErr).toHaveBeenCalledTimes(1);
   });
 });

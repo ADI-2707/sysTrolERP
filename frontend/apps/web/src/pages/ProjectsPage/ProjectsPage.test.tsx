@@ -374,8 +374,62 @@ describe("ProjectsPage", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("projects-empty-state")).toBeInTheDocument();
-      expect(screen.getByText("No projects found")).toBeInTheDocument();
+      expect(screen.getByText("No projects created yet")).toBeInTheDocument();
+      expect(screen.getByTestId("projects-empty-create-btn")).toBeInTheDocument();
     });
+  });
+
+  it("renders filtered empty state with Clear Filters when search/filters are active", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: "adm-1",
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "SYS-ADM",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+
+    vi.mocked(projectsApi.fetchProjects).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    });
+
+    render(
+      <ToastProvider>
+        <MemoryRouter>
+          <ProjectsPage />
+        </MemoryRouter>
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-status-filter")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId("project-status-filter"), {
+      target: { value: "IN_PROGRESS" },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("No matching projects")).toBeInTheDocument();
+      expect(screen.getByTestId("projects-clear-filters-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("projects-clear-filters-btn"));
+    expect((screen.getByTestId("project-status-filter") as HTMLSelectElement).value).toBe("");
   });
 
   it("opens create project modal and creates a project", async () => {

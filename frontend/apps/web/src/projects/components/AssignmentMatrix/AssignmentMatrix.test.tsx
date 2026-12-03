@@ -48,6 +48,7 @@ describe("AssignmentMatrix", () => {
     vi.mocked(projectsApi.fetchAssignmentMatrix).mockReturnValue(new Promise(() => {}));
     render(<AssignmentMatrix />);
     expect(screen.getByTestId("matrix-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
   });
 
   it("renders matrix with sticky headers, employees and projects", async () => {
@@ -319,5 +320,23 @@ describe("AssignmentMatrix", () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
+  });
+
+  it("renders inline Clear Filters when client-side matrix filters match nothing", async () => {
+    vi.mocked(projectsApi.fetchAssignmentMatrix).mockResolvedValue(mockMatrixData);
+    render(<AssignmentMatrix />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("assignment-matrix")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId("matrix-employee-filter"), {
+      target: { value: "NonExistentEmployee" },
+    });
+
+    expect(screen.getByTestId("matrix-no-results")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("matrix-inline-clear-filters-btn"));
+
+    expect(screen.getByTestId("matrix-row-10")).toBeInTheDocument();
   });
 });

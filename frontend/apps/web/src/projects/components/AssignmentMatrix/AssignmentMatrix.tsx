@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Spinner, EmptyState, Input, Button, Pagination, useDebouncedValue, useToast } from "@systrol/ui";
+import { Spinner, EmptyState, Input, Button, Pagination, TableSkeleton, IconUsers, useDebouncedValue, useToast } from "@systrol/ui";
 import { getErrorMessage, isAbortError } from "../../../api";
 import {
   fetchAssignmentMatrix,
@@ -185,9 +185,8 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
 
   if (isLoading && !data) {
     return (
-      <div className={styles.loadingWrapper} data-testid="matrix-loading">
-        <Spinner size="lg" />
-        <span>Loading assignment matrix...</span>
+      <div data-testid="matrix-loading">
+        <TableSkeleton rows={6} columns={6} />
       </div>
     );
   }
@@ -204,14 +203,34 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
   }
 
   if (data.employees.length === 0 || data.projects.length === 0) {
+    const hasFilter = Boolean(employeeSearch.trim() || projectSearch.trim());
     return (
       <div data-testid="matrix-empty-state">
         <EmptyState
-          title="No data available"
+          variant={hasFilter ? "filtered" : "welcome"}
+          icon={<IconUsers size={28} />}
+          title={hasFilter ? "No matching employees or projects" : "No data available"}
           description={
-            data.employees.length === 0
+            hasFilter
+              ? "No matrix entries match your current filter criteria."
+              : data.employees.length === 0
               ? "No active employees found to display in the matrix."
               : "No active projects found to display in the matrix."
+          }
+          action={
+            hasFilter ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEmployeeSearch("");
+                  setProjectSearch("");
+                }}
+                data-testid="matrix-clear-filters-btn"
+              >
+                Clear Filters
+              </Button>
+            ) : undefined
           }
         />
       </div>
@@ -219,7 +238,7 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
   }
 
   return (
-    <div className={styles.container} data-testid="assignment-matrix">
+    <div className={styles.container} data-testid="assignment-matrix" aria-busy={isLoading}>
       <div className={styles.toolbar}>
         <div className={styles.filterInput}>
           <Input
@@ -239,6 +258,23 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
             size="sm"
           />
         </div>
+        {isLoading && (
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="matrix-refetching"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "var(--space-2)",
+              fontSize: "var(--font-size-xs)",
+              color: "var(--color-neutral-60-text-muted)",
+            }}
+          >
+            <Spinner size="sm" />
+            <span>Updating matrix...</span>
+          </span>
+        )}
       </div>
 
       <div className={styles.tableWrapper} data-testid="matrix-table-wrapper">
@@ -268,7 +304,21 @@ export function AssignmentMatrix({ canManage = true }: AssignmentMatrixProps = {
                   style={{ textAlign: "center", padding: "var(--space-8)" }}
                   data-testid="matrix-no-results"
                 >
-                  No matching employees or projects.
+                  <span>No matching employees or projects.</span>
+                  {(employeeSearch.trim() || projectSearch.trim()) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEmployeeSearch("");
+                        setProjectSearch("");
+                      }}
+                      data-testid="matrix-inline-clear-filters-btn"
+                      style={{ marginLeft: "var(--space-3)" }}
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
                 </td>
               </tr>
             ) : (

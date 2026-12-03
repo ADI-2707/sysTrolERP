@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Tabs, EmptyState, Button, Pagination, useDebouncedValue } from "@systrol/ui";
+import { Tabs, EmptyState, Button, Pagination, IconBriefcase, IconSearch, useDebouncedValue } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { getErrorMessage, isAbortError } from "../../api";
 import { fetchProjects, createProject, type CreateProjectPayload } from "../../api/projects";
@@ -119,6 +119,17 @@ export function ProjectsPage() {
     return projects;
   }, [projects, canManageProjects]);
 
+  const hasActiveFilters = Boolean(
+    search.trim() || statusFilter || (canManageProjects && activeFilter !== "active")
+  );
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setStatusFilter("");
+    setActiveFilter("active");
+    setPage(1);
+  };
+
   const tabs = useMemo(
     () => [
       { id: "projects", label: "Projects" },
@@ -134,10 +145,24 @@ export function ProjectsPage() {
   return (
     <div className={styles.pageContainer} data-testid="projects-page">
       <div className={styles.headerSection}>
-        <h1 className={styles.title}>Project Management</h1>
-        <p className={styles.subtitle}>
-          Track project engineering, manufacturing, trials, and step execution.
-        </p>
+        <div className={styles.titleArea}>
+          <h1 className={styles.title}>Project Management</h1>
+          <p className={styles.subtitle}>
+            Track project engineering, manufacturing, trials, and step execution.
+          </p>
+        </div>
+        {canManageProjects && (
+          <div className={styles.headerActions}>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => setIsCreateModalOpen(true)}
+              data-testid="create-project-btn"
+            >
+              Create Project
+            </Button>
+          </div>
+        )}
       </div>
 
       {canManageProjects && (
@@ -167,8 +192,6 @@ export function ProjectsPage() {
             onActiveFilterChange={handleActiveFilterChange}
             sortFilter={sortFilter}
             onSortFilterChange={handleSortFilterChange}
-            canCreateProject={canManageProjects}
-            onCreateProject={() => setIsCreateModalOpen(true)}
           />
 
           {error && (
@@ -193,10 +216,48 @@ export function ProjectsPage() {
             </div>
           ) : displayedProjects.length === 0 ? (
             <div data-testid="projects-empty-state">
-              <EmptyState
-                title="No projects found"
-                description="No matching projects match your search or filter criteria."
-              />
+              {hasActiveFilters ? (
+                <EmptyState
+                  variant="filtered"
+                  icon={<IconSearch size={28} />}
+                  title="No matching projects"
+                  description="No projects match your search or filter criteria."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleClearFilters}
+                      data-testid="projects-clear-filters-btn"
+                    >
+                      Clear Filters
+                    </Button>
+                  }
+                />
+              ) : canManageProjects ? (
+                <EmptyState
+                  variant="welcome"
+                  icon={<IconBriefcase size={28} />}
+                  title="No projects created yet"
+                  description="Create your first project to track engineering stages and assign team members."
+                  action={
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setIsCreateModalOpen(true)}
+                      data-testid="projects-empty-create-btn"
+                    >
+                      Create First Project
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  variant="welcome"
+                  icon={<IconBriefcase size={28} />}
+                  title="No assigned projects"
+                  description="You are not currently assigned to any active projects. Contact an administrator to get assigned."
+                />
+              )}
             </div>
           ) : (
             <>

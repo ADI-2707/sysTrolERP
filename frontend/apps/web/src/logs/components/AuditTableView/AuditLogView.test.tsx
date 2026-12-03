@@ -59,6 +59,7 @@ describe("AuditLogView", () => {
     render(<AuditTableView />);
 
     expect(screen.getByTestId("audit-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("audit-action-101")).toHaveTextContent("EMPLOYEE_UPDATE");
@@ -219,5 +220,23 @@ describe("AuditLogView", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renders filtered empty state with Reset Filters action", async () => {
+    vi.mocked(logsApi.fetchAuditLogs).mockResolvedValueOnce({
+      next: null,
+      previous: null,
+      results: [],
+    });
+    const onResetFilters = vi.fn();
+
+    render(<AuditTableView search="missing" hasActiveFilters={true} onResetFilters={onResetFilters} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("audit-empty-state")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("audit-reset-filters-btn"));
+    expect(onResetFilters).toHaveBeenCalledTimes(1);
   });
 });

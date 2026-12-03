@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { Drawer, Badge, Button, Spinner } from "@systrol/ui";
+import { Drawer, Badge, Button, DetailSkeleton } from "@systrol/ui";
+import { getErrorMessage } from "../../../api";
 import { fetchEmployeeDetail } from "../../../api/employees";
 import { fetchTeamTimesheets } from "../../../api/timesheets";
 import type { EmployeeDetailData } from "../../types";
@@ -36,38 +37,49 @@ export function EmployeeDetailDrawer({
 }: EmployeeDetailDrawerProps) {
   const [employee, setEmployee] = useState<EmployeeDetailData | null>(null);
   const [timesheets, setTimesheets] = useState<TeamTimesheetItem[]>([]);
+  const [timesheetsError, setTimesheetsError] = useState<string | null>(null);
+  const [isLoadingTimesheets, setIsLoadingTimesheets] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const isSuperAdminEmployee = employee?.role === "SUPER" || employee?.employee_code === "9999";
 
-  const loadData = useCallback(async (id: number) => {
-    setIsLoading(true);
-    setError(null);
+  const loadTimesheets = useCallback(async (employeeCode: string) => {
+    setIsLoadingTimesheets(true);
+    setTimesheetsError(null);
     try {
-      const empData = await fetchEmployeeDetail(id);
-      setEmployee(empData);
-
-      if (empData.role !== "SUPER" && empData.employee_code !== "9999") {
-        try {
-          const tsData = await fetchTeamTimesheets({ employee: empData.employee_code });
-          setTimesheets(tsData.results || []);
-        } catch {
-          setTimesheets([]);
-        }
-      } else {
-        setTimesheets([]);
-      }
+      const tsData = await fetchTeamTimesheets({ employee: employeeCode });
+      setTimesheets(tsData.results || []);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to load employee details.");
-      }
+      setTimesheets([]);
+      setTimesheetsError(getErrorMessage(err, "Failed to load recent timesheets."));
     } finally {
-      setIsLoading(false);
+      setIsLoadingTimesheets(false);
     }
   }, []);
+
+  const loadData = useCallback(
+    async (id: number) => {
+      setIsLoading(true);
+      setError(null);
+      setTimesheetsError(null);
+      try {
+        const empData = await fetchEmployeeDetail(id);
+        setEmployee(empData);
+
+        if (empData.role !== "SUPER" && empData.employee_code !== "9999") {
+          await loadTimesheets(empData.employee_code);
+        } else {
+          setTimesheets([]);
+        }
+      } catch (err: unknown) {
+        setError(getErrorMessage(err, "Failed to load employee details."));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [loadTimesheets]
+  );
 
   useEffect(() => {
     if (isOpen && employeeId !== null) {
@@ -75,6 +87,7 @@ export function EmployeeDetailDrawer({
     } else {
       setEmployee(null);
       setTimesheets([]);
+      setTimesheetsError(null);
       setError(null);
     }
   }, [isOpen, employeeId, loadData]);
@@ -88,10 +101,12 @@ export function EmployeeDetailDrawer({
     >
       <div className={styles.drawerContainer} data-testid="employee-detail-drawer">
         {isLoading && (
-          <div className={styles.loadingContainer} data-testid="employee-drawer-loading">
-            <Spinner size="lg" />
-            <span>Loading details...</span>
-          </div>
+          <DetailSkeleton
+            cards={2}
+            sections={3}
+            testId="employee-drawer-loading"
+            ariaLabel="Loading employee details"
+          />
         )}
 
         {error && (
@@ -229,6 +244,26 @@ export function EmployeeDetailDrawer({
                 {isSuperAdminEmployee ? (
                   <div className={styles.emptyText} data-testid="drawer-no-timesheets">
                     Super administrator does not have timesheets.
+                  </div>
+                ) : isLoadingTimesheets ? (
+                  <div className={styles.emptyText} data-testid="drawer-timesheets-loading">
+                    Loading recent timesheets...
+                  </div>
+                ) : timesheetsError ? (
+                  <div
+                    role="alert"
+                    className={styles.sectionErrorAlert}
+                    data-testid="drawer-timesheets-error"
+                  >
+                    <span>{timesheetsError}</span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void loadTimesheets(employee.employee_code)}
+                      data-testid="drawer-timesheets-retry-btn"
+                    >
+                      Retry
+                    </Button>
                   </div>
                 ) : timesheets.length === 0 ? (
                   <div className={styles.emptyText} data-testid="drawer-no-timesheets">

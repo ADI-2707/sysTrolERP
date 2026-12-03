@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Drawer, Badge, Button, Spinner } from "@systrol/ui";
+import { Drawer, Badge, Button, DetailSkeleton } from "@systrol/ui";
 import { fetchAdminTimesheetDetail } from "../../../api/timesheets";
 import type { TeamTimesheetItem, AdminTimesheetDetailData } from "../../types";
 import { getDayLabel, formatWeekDisplay } from "../../utils/dateUtils";
@@ -128,10 +128,12 @@ export function TimesheetReviewDrawer({
     >
       <div className={styles.container} data-testid="timesheet-review-drawer">
         {isLoading && (
-          <div className={styles.loadingState} data-testid="drawer-loading-indicator">
-            <Spinner size="lg" />
-            <span>Loading timesheet details...</span>
-          </div>
+          <DetailSkeleton
+            cards={3}
+            sections={2}
+            testId="drawer-loading-indicator"
+            ariaLabel="Loading timesheet details"
+          />
         )}
 
         {error && (

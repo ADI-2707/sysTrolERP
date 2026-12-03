@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { ThemeProvider, ToastProvider } from "@systrol/ui";
+import { EmptyState, ErrorBoundary, ThemeProvider, ToastProvider } from "@systrol/ui";
 import { LoginPage } from "../pages/LoginPage";
 import { ChangePasswordPage } from "../pages/ChangePasswordPage";
 import { TimesheetsDashboardPage } from "../pages/TimesheetsDashboardPage";
@@ -12,6 +12,9 @@ import { EmployeesPage } from "../pages/EmployeesPage";
 import { LogsPage } from "../pages/LogsPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { ForbiddenPage } from "../pages/ForbiddenPage";
+import { WelcomeBanner } from "../timesheets/components/WelcomeBanner";
+import { OfflineBanner } from "../layout/OfflineBanner";
 
 vi.mock("../auth", () => ({
   useAuth: () => ({
@@ -173,6 +176,51 @@ describe("Accessibility Sweep (axe) across all pages and themes", () => {
       it(`passes axe checks on NotFoundPage (${theme})`, async () => {
         const { container } = renderInTheme(<NotFoundPage />, theme, "/404");
         await expectNoAxeViolations(container);
+      });
+
+      it(`passes axe checks on ForbiddenPage (${theme})`, async () => {
+        const { container } = renderInTheme(<ForbiddenPage />, theme, "/403");
+        await expectNoAxeViolations(container);
+      });
+
+      it(`passes axe checks on WelcomeBanner, OfflineBanner, EmptyState variants, and ErrorBoundary (${theme})`, async () => {
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+        const origOnLine = navigator.onLine;
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+
+        function CrashChild(): JSX.Element {
+          throw new Error("A11y crash test");
+        }
+
+        try {
+          const { container } = renderInTheme(
+            <div>
+              <OfflineBanner />
+              <WelcomeBanner userId={999} userName="Admin Alice" role="ADMIN" />
+              <EmptyState
+                variant="welcome"
+                title="Welcome Empty"
+                description="Get started here"
+                action={<button type="button">Start</button>}
+              />
+              <EmptyState
+                variant="filtered"
+                title="Filtered Empty"
+                description="Clear filters"
+                action={<button type="button">Clear</button>}
+              />
+              <ErrorBoundary>
+                <CrashChild />
+              </ErrorBoundary>
+            </div>,
+            theme,
+            "/states"
+          );
+          await expectNoAxeViolations(container);
+        } finally {
+          Object.defineProperty(navigator, "onLine", { configurable: true, value: origOnLine });
+          consoleError.mockRestore();
+        }
       });
     });
   }

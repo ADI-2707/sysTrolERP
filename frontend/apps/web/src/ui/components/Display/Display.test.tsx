@@ -10,6 +10,8 @@ import { ProgressRing } from "./ProgressRing";
 import { Skeleton } from "./Skeleton";
 import { Spinner } from "./Spinner";
 import { TableSkeleton } from "./TableSkeleton";
+import { DetailSkeleton } from "./DetailSkeleton";
+import { FormSkeleton } from "./FormSkeleton";
 
 describe("Display components", () => {
   it("renders Badge with variant", () => {
@@ -52,16 +54,21 @@ describe("Display components", () => {
     expect(bars[1]).toHaveAttribute("aria-valuenow", "50");
   });
 
-  it("renders EmptyState with title, description, and action", () => {
+  it("renders EmptyState with title, description, variant, and dual actions", () => {
     render(
       <EmptyState
         title="No Projects"
         description="Get started by creating a new project"
+        variant="welcome"
+        testId="welcome-empty"
         action={<button>Create</button>}
+        secondaryAction={<button>Learn More</button>}
       />
     );
+    expect(screen.getByTestId("welcome-empty")).toHaveAttribute("data-variant", "welcome");
     expect(screen.getByText("No Projects")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Learn More" })).toBeInTheDocument();
   });
 
   it("renders Skeleton and Spinner", () => {
@@ -78,5 +85,16 @@ describe("Display components", () => {
     render(<TableSkeleton rows={4} columns={6} hasAvatar={true} />);
     expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
     expect(screen.getAllByTestId("table-skeleton-row")).toHaveLength(4);
+  });
+
+  it("renders DetailSkeleton and FormSkeleton with status role", () => {
+    render(
+      <div>
+        <DetailSkeleton cards={3} sections={2} />
+        <FormSkeleton fields={4} />
+      </div>
+    );
+    expect(screen.getByTestId("detail-skeleton")).toHaveAttribute("role", "status");
+    expect(screen.getByTestId("form-skeleton")).toHaveAttribute("role", "status");
   });
 });

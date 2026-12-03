@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn } from "@systrol/ui";
+import { Table, Button, Spinner, EmptyState, TableSkeleton, IconError, useDebouncedValue, type TableColumn } from "@systrol/ui";
 import { fetchErrorLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { ErrorLogItem } from "../../types";
@@ -9,11 +9,15 @@ import styles from "./ErrorsTableView.module.css";
 export interface ErrorsTableViewProps {
   search?: string;
   errorClassFilter?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function ErrorsTableView({
   search = "",
   errorClassFilter = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: ErrorsTableViewProps) {
   const [errors, setErrors] = useState<ErrorLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -160,21 +164,61 @@ export function ErrorsTableView({
         </div>
       )}
 
-      <div className={styles.tableCard} data-testid="errors-table-card">
-        {isLoading ? (
-          <div className={styles.loadingContainer} data-testid="errors-loading">
-            <Spinner size="lg" />
-            <span>Loading error logs...</span>
+      <div className={styles.tableCard} data-testid="errors-table-card" aria-busy={isLoading}>
+        {isLoading && errors.length === 0 ? (
+          <div data-testid="errors-loading">
+            <TableSkeleton rows={6} columns={6} />
           </div>
         ) : errors.length === 0 ? (
           <div data-testid="errors-empty-state">
             <EmptyState
+              variant={hasActiveFilters ? "filtered" : "default"}
+              icon={<IconError size={28} />}
               title="No errors recorded"
-              description="No application errors match the selected filter criteria."
+              description={
+                hasActiveFilters
+                  ? "No application errors match the selected filter criteria."
+                  : "No application errors have been recorded."
+              }
+              action={
+                hasActiveFilters && onResetFilters ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onResetFilters}
+                    data-testid="errors-reset-filters-btn"
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void loadErrors(currentCursor)}>
+                    Refresh
+                  </Button>
+                )
+              }
             />
           </div>
         ) : (
           <>
+            {isLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="errors-refetching"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-2) var(--space-4)",
+                  fontSize: "var(--font-size-xs)",
+                  color: "var(--color-neutral-60-text-muted)",
+                  borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+                }}
+              >
+                <Spinner size="sm" />
+                <span>Updating error logs...</span>
+              </div>
+            )}
             <Table
               data={errors}
               columns={columns}

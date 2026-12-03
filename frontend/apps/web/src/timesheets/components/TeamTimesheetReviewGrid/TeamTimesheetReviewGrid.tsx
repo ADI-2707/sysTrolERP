@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Button, Pagination } from "@systrol/ui";
+import { Button, EmptyState, IconClock, Pagination, Spinner, TableSkeleton } from "@systrol/ui";
 import type { TeamTimesheetItem, TimesheetStatus } from "../../types";
 import { SuperAdminOverrideModal } from "../SuperAdminOverrideModal";
 import { TimesheetReviewDrawer } from "../TimesheetReviewDrawer";
@@ -106,6 +106,19 @@ export function TeamTimesheetReviewGrid({
     setOverrideItem(null);
   };
 
+  const hasActiveFilters = Boolean(
+    currentSearch.trim() || currentStatus !== "ALL" || currentDepartment || allPending
+  );
+
+  const handleClearFilters = () => {
+    handleSearchChange("");
+    handleStatusChange("ALL");
+    handleDepartmentChange("");
+    if (allPending && onAllPendingChange) {
+      onAllPendingChange(false);
+    }
+  };
+
   return (
     <div
       className={[styles.container, className].filter(Boolean).join(" ")}
@@ -167,7 +180,31 @@ export function TeamTimesheetReviewGrid({
         </span>
       </div>
 
-      <div className={styles.tableWrapper}>
+      <div className={styles.tableWrapper} aria-busy={isLoading}>
+        {isLoading && filteredTimesheets.length > 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="review-grid-refetching"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--space-2)",
+              padding: "var(--space-2) var(--space-4)",
+              fontSize: "var(--font-size-xs)",
+              color: "var(--color-neutral-60-text-muted)",
+              borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+            }}
+          >
+            <Spinner size="sm" />
+            <span>Updating team timesheets...</span>
+          </div>
+        )}
+        {isLoading && filteredTimesheets.length === 0 ? (
+          <div data-testid="review-grid-loading">
+            <TableSkeleton rows={6} columns={6} />
+          </div>
+        ) : (
         <table className={styles.table}>
           <thead>
             <tr>
@@ -183,7 +220,29 @@ export function TeamTimesheetReviewGrid({
             {filteredTimesheets.length === 0 ? (
               <tr>
                 <td colSpan={6} className={styles.emptyState}>
-                  {isLoading ? "Loading team timesheets..." : "No matching timesheets found."}
+                  <EmptyState
+                    variant={hasActiveFilters ? "filtered" : "default"}
+                    icon={<IconClock size={24} />}
+                    title="No matching timesheets found."
+                    description={
+                      hasActiveFilters
+                        ? "Try clearing your search, status, or department filters."
+                        : "No team timesheets are available for this week."
+                    }
+                    testId="review-grid-empty-state"
+                    action={
+                      hasActiveFilters ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={handleClearFilters}
+                          data-testid="review-clear-filters-btn"
+                        >
+                          Clear Filters
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 </td>
               </tr>
             ) : (
@@ -281,6 +340,7 @@ export function TeamTimesheetReviewGrid({
             )}
           </tbody>
         </table>
+        )}
       </div>
 
       <TimesheetReviewDrawer

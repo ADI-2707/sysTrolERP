@@ -674,4 +674,78 @@ describe("ProjectDetailPage", () => {
       );
     });
   });
+
+  it("renders dedicated 404 state without retry when project is not found", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockRejectedValueOnce(
+      new ApiClientError(404, {
+        code: "not_found",
+        message: "Not found.",
+        fields: {},
+      })
+    );
+    renderComponent("999");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-not-found")).toBeInTheDocument();
+      expect(screen.getByText("Project Not Found")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("project-detail-retry-btn")).not.toBeInTheDocument();
+  });
+
+  it("renders dedicated 403 state without retry when access is forbidden", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockRejectedValueOnce(
+      new ApiClientError(403, {
+        code: "permission_denied",
+        message: "Forbidden.",
+        fields: {},
+      })
+    );
+    renderComponent("2");
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-forbidden")).toBeInTheDocument();
+      expect(screen.getByText("Access Restricted")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("project-detail-retry-btn")).not.toBeInTheDocument();
+  });
+
+  it("renders smart empty states when step filter or member search matches nothing", async () => {
+    const notStartedProject: ProjectDetailData = {
+      ...mockProjectDetail,
+      steps: [
+        {
+          id: 101,
+          key: "ENQUIRY",
+          name: "Enquiry",
+          position: 1,
+          is_custom: false,
+          status: "NOT_STARTED",
+          confirmed_at: null,
+          confirmed_by_label: null,
+        },
+      ],
+    };
+    vi.mocked(projectsApi.fetchProjectDetail).mockResolvedValue(notStartedProject);
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-detail-page")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("step-filter-completed"));
+    expect(screen.getByTestId("project-steps-empty")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("project-steps-show-all-btn"));
+    expect(screen.getByText("Enquiry")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId("member-search-input"), {
+      target: { value: "Nobody" },
+    });
+    expect(screen.getByTestId("project-members-empty")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("project-members-clear-search-btn"));
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
 });

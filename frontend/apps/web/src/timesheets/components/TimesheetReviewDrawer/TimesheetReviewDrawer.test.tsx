@@ -212,4 +212,21 @@ describe("TimesheetReviewDrawer", () => {
       expect(screen.getByTestId("drawer-own-timesheet-notice")).toBeInTheDocument();
     });
   });
+
+  it("renders DetailSkeleton while loading review details", () => {
+    vi.mocked(timesheetsApi.fetchAdminTimesheetDetail).mockReturnValue(new Promise(() => {}));
+
+    render(
+      <TimesheetReviewDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        timesheetItem={mockItem}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId("drawer-loading-indicator")).toBeInTheDocument();
+    expect(screen.getByTestId("drawer-loading-indicator")).toHaveAttribute("role", "status");
+  });
 });

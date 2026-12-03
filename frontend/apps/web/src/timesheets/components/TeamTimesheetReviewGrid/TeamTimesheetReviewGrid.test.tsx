@@ -399,4 +399,49 @@ describe("TeamTimesheetReviewGrid", () => {
     expect(screen.queryByTestId("review-btn-999")).not.toBeInTheDocument();
     expect(screen.queryByTestId("override-btn-999")).not.toBeInTheDocument();
   });
+
+  it("renders EmptyState with Clear Filters when filtered review list is empty", () => {
+    render(
+      <TeamTimesheetReviewGrid
+        timesheets={mockTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByTestId("search-employee-input"), {
+      target: { value: "Nobody" },
+    });
+
+    expect(screen.getByTestId("review-grid-empty-state")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("review-clear-filters-btn"));
+
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
+
+  it("renders TableSkeleton on initial load and refetch banner when rows exist", () => {
+    const { rerender } = render(
+      <TeamTimesheetReviewGrid
+        timesheets={[]}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        isLoading={true}
+      />
+    );
+
+    expect(screen.getByTestId("review-grid-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
+
+    rerender(
+      <TeamTimesheetReviewGrid
+        timesheets={mockTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+        isLoading={true}
+      />
+    );
+
+    expect(screen.getByTestId("review-grid-refetching")).toBeInTheDocument();
+    expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
 });

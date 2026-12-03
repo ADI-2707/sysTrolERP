@@ -526,6 +526,14 @@
   margin-bottom: var(--space-4);
 }
 
+.error-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
 @media (max-width: 768px) {
   .sidebar {
     position: fixed;

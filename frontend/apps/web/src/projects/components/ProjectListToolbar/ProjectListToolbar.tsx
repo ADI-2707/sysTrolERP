@@ -1,4 +1,3 @@
-import { Button } from "@systrol/ui";
 import styles from "./ProjectListToolbar.module.css";
 
 export interface ProjectListToolbarProps {
@@ -10,8 +9,6 @@ export interface ProjectListToolbarProps {
   onActiveFilterChange?: (active: string) => void;
   sortFilter?: string;
   onSortFilterChange?: (sort: string) => void;
-  canCreateProject?: boolean;
-  onCreateProject?: () => void;
 }
 
 export function ProjectListToolbar({
@@ -23,12 +20,10 @@ export function ProjectListToolbar({
   onActiveFilterChange,
   sortFilter = "-created_at",
   onSortFilterChange,
-  canCreateProject = false,
-  onCreateProject,
 }: ProjectListToolbarProps) {
   return (
     <div className={styles.toolbar} data-testid="project-list-toolbar">
-      <div className={styles.topRow}>
+      <div className={styles.filterGroup}>
         <input
           type="search"
           placeholder="Search projects by name, code, client..."
@@ -38,21 +33,6 @@ export function ProjectListToolbar({
           data-testid="project-search-input"
         />
 
-        {canCreateProject && onCreateProject && (
-          <div className={styles.actionGroup}>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={onCreateProject}
-              data-testid="create-project-btn"
-            >
-              Create Project
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className={styles.filterGroup}>
         <select
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}

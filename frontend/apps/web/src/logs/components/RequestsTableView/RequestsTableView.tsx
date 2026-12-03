@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Table, Badge, Button, Spinner, EmptyState, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
+import { Table, Badge, Button, Spinner, EmptyState, TableSkeleton, IconActivity, useDebouncedValue, type TableColumn, type BadgeVariant } from "@systrol/ui";
 import { fetchRequestLogs } from "../../../api/logs";
 import { getErrorMessage, isAbortError } from "../../../api";
 import type { RequestLogItem } from "../../types";
@@ -13,6 +13,8 @@ export interface RequestsTableViewProps {
   minDurationFilter?: string;
   startDate?: string;
   endDate?: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function RequestsTableView({
@@ -23,6 +25,8 @@ export function RequestsTableView({
   minDurationFilter = "",
   startDate = "",
   endDate = "",
+  hasActiveFilters = false,
+  onResetFilters,
 }: RequestsTableViewProps) {
   const [requests, setRequests] = useState<RequestLogItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -211,21 +215,61 @@ export function RequestsTableView({
         </div>
       )}
 
-      <div className={styles.tableCard} data-testid="requests-table-card">
-        {isLoading ? (
-          <div className={styles.loadingContainer} data-testid="requests-loading">
-            <Spinner size="lg" />
-            <span>Loading request logs...</span>
+      <div className={styles.tableCard} data-testid="requests-table-card" aria-busy={isLoading}>
+        {isLoading && requests.length === 0 ? (
+          <div data-testid="requests-loading">
+            <TableSkeleton rows={6} columns={8} />
           </div>
         ) : requests.length === 0 ? (
           <div data-testid="requests-empty-state">
             <EmptyState
+              variant={hasActiveFilters ? "filtered" : "default"}
+              icon={<IconActivity size={28} />}
               title="No requests recorded"
-              description="No HTTP request telemetry matches the current filters."
+              description={
+                hasActiveFilters
+                  ? "No HTTP request telemetry matches the current filters."
+                  : "No HTTP request telemetry has been captured yet."
+              }
+              action={
+                hasActiveFilters && onResetFilters ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onResetFilters}
+                    data-testid="requests-reset-filters-btn"
+                  >
+                    Reset Filters
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => void loadRequests(currentCursor)}>
+                    Refresh
+                  </Button>
+                )
+              }
             />
           </div>
         ) : (
           <>
+            {isLoading && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="requests-refetching"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-2) var(--space-4)",
+                  fontSize: "var(--font-size-xs)",
+                  color: "var(--color-neutral-60-text-muted)",
+                  borderBottom: "1px solid var(--color-neutral-60-border-subtle)",
+                }}
+              >
+                <Spinner size="sm" />
+                <span>Updating request logs...</span>
+              </div>
+            )}
             <Table
               data={requests}
               columns={columns}

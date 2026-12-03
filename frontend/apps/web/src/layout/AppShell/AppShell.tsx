@@ -20,6 +20,7 @@ import {
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
 import { NotificationBell } from "../../notifications";
+import { OfflineBanner } from "../OfflineBanner";
 import packageJson from "../../../package.json";
 import styles from "./AppShell.module.css";
 
@@ -215,8 +216,10 @@ export function AppShell({ breadcrumbs }: AppShellProps) {
           userMenu={<DropdownMenu trigger={userMenuTrigger} items={userMenuItems} />}
         />
 
+        <OfflineBanner />
+
         <main className={styles.contentArea}>
-          <ErrorBoundary>
+          <ErrorBoundary resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
         </main>

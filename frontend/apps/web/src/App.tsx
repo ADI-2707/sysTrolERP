@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Spinner, ThemeProvider, ToastProvider, UiLockProvider } from "@systrol/ui";
+import { ErrorBoundary, Spinner, ThemeProvider, ToastProvider, UiLockProvider } from "@systrol/ui";
 import { queryClient } from "./query/queryClient";
 import { AuthProvider } from "./auth";
 import { RequireAnonymous, RequireAuth, RequireRole } from "./routes";
@@ -53,36 +53,40 @@ function RouteLoadingFallback() {
 }
 
 export function AppContent() {
+  const location = useLocation();
+
   return (
     <>
       <SessionExpiryWatcher />
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <Routes>
-          <Route element={<RequireAnonymous />}>
-            <Route path="/login" element={<LoginPage />} />
-          </Route>
-
-          <Route element={<RequireAuth />}>
-            <Route path="/change-password" element={<ChangePasswordPage />} />
-            <Route element={<AppShell />}>
-              <Route path="/" element={<Navigate to="/timesheets" replace />} />
-              <Route path="/timesheets" element={<TimesheetsDashboardPage />} />
-              <Route path="/projects" element={<ProjectsPage />} />
-              <Route path="/projects/:id" element={<ProjectDetailPage />} />
-              <Route element={<RequireRole allowedRoles={["ADMIN", "SUPER"]} />}>
-                <Route path="/employees" element={<EmployeesPage />} />
-                <Route path="/audit" element={<LogsPage />} />
-                <Route path="/logs" element={<Navigate to="/audit" replace />} />
-              </Route>
-              <Route path="/gallery" element={<ComponentGallery />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<NotFoundPage />} />
+      <ErrorBoundary resetKey={location.pathname}>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
+            <Route element={<RequireAnonymous />}>
+              <Route path="/login" element={<LoginPage />} />
             </Route>
-          </Route>
 
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
+            <Route element={<RequireAuth />}>
+              <Route path="/change-password" element={<ChangePasswordPage />} />
+              <Route element={<AppShell />}>
+                <Route path="/" element={<Navigate to="/timesheets" replace />} />
+                <Route path="/timesheets" element={<TimesheetsDashboardPage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
+                <Route path="/projects/:id" element={<ProjectDetailPage />} />
+                <Route element={<RequireRole allowedRoles={["ADMIN", "SUPER"]} />}>
+                  <Route path="/employees" element={<EmployeesPage />} />
+                  <Route path="/audit" element={<LogsPage />} />
+                  <Route path="/logs" element={<Navigate to="/audit" replace />} />
+                </Route>
+                <Route path="/gallery" element={<ComponentGallery />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            </Route>
+
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </>
   );
 }

@@ -100,6 +100,7 @@ describe("EmployeesPage", () => {
     renderEmployeesPage();
 
     expect(screen.getByTestId("employees-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("table-skeleton")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId("employee-code-1")).toHaveTextContent("SYS-0001");
@@ -298,7 +299,59 @@ describe("EmployeesPage", () => {
     await waitFor(() => {
       expect(screen.getByTestId("employees-empty-state")).toBeInTheDocument();
     });
-    expect(screen.getByText("No employees found")).toBeInTheDocument();
+    expect(screen.getByText("No employees added yet")).toBeInTheDocument();
+    expect(screen.getByTestId("employees-empty-create-btn")).toBeInTheDocument();
+  });
+
+  it("shows filtered empty state with Clear Filters when filters match nothing", async () => {
+    vi.mocked(employeesApi.fetchEmployees).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    });
+
+    renderEmployeesPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("employee-role-filter")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId("employee-role-filter"), {
+      target: { value: "ADMIN" },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("No matching employees")).toBeInTheDocument();
+      expect(screen.getByTestId("employees-clear-filters-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("employees-clear-filters-btn"));
+    expect((screen.getByTestId("employee-role-filter") as HTMLSelectElement).value).toBe("");
+  });
+
+  it("keeps existing rows visible while refetching next page", async () => {
+    vi.mocked(employeesApi.fetchEmployees)
+      .mockResolvedValueOnce({
+        count: 45,
+        next: "http://example.com/?page=2",
+        previous: null,
+        results: mockEmployees,
+      })
+      .mockReturnValueOnce(new Promise(() => {}));
+
+    renderEmployeesPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("employee-code-1")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Next page/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("employees-refetching")).toBeInTheDocument();
+      expect(screen.getByTestId("employee-code-1")).toBeInTheDocument();
+    });
   });
 
   it("shows error alert and allows retry", async () => {

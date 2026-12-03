@@ -8,14 +8,18 @@ import {
   Modal,
   Input,
   FormField,
+  EmptyState,
   useToast,
   useUiLock,
   IconChevronLeft,
+  IconLock,
+  IconSearch,
+  IconUsers,
   type StepperItem,
   type StepStatus,
 } from "@systrol/ui";
 import { useAuth } from "../../auth";
-import { getErrorMessage } from "../../api";
+import { ApiClientError, getErrorMessage } from "../../api";
 import {
   fetchProjectDetail,
   updateStepStatus,
@@ -46,6 +50,7 @@ export function ProjectDetailPage() {
   const [project, setProject] = useState<ProjectDetailData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const [stepToComplete, setStepToComplete] = useState<ProjectStepDetail | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
@@ -74,10 +79,14 @@ export function ProjectDetailPage() {
     if (!id) return;
     setIsLoading(true);
     setError(null);
+    setErrorStatus(null);
     try {
       const data = await fetchProjectDetail(id);
       setProject(data);
     } catch (err: unknown) {
+      if (err instanceof ApiClientError) {
+        setErrorStatus(err.status);
+      }
       setError(getErrorMessage(err, "Failed to load project details."));
     } finally {
       setIsLoading(false);
@@ -453,6 +462,62 @@ export function ProjectDetailPage() {
   }
 
   if (error || !project) {
+    if (errorStatus === 404 || (!error && !project)) {
+      return (
+        <div className={styles.pageContainer} data-testid="project-detail-not-found">
+          <div className={styles.topBar}>
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={() => navigate("/projects")}
+              data-testid="back-to-projects-btn"
+            >
+              <IconChevronLeft size={16} />
+              <span>Back to Projects</span>
+            </button>
+          </div>
+          <EmptyState
+            icon={<IconSearch size={32} />}
+            title="Project Not Found"
+            description="The project you requested does not exist or may have been removed."
+            action={
+              <Button variant="primary" onClick={() => navigate("/projects")}>
+                Back to Projects
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
+    if (errorStatus === 403) {
+      return (
+        <div className={styles.pageContainer} data-testid="project-detail-forbidden">
+          <div className={styles.topBar}>
+            <button
+              type="button"
+              className={styles.backBtn}
+              onClick={() => navigate("/projects")}
+              data-testid="back-to-projects-btn"
+            >
+              <IconChevronLeft size={16} />
+              <span>Back to Projects</span>
+            </button>
+          </div>
+          <EmptyState
+            icon={<IconLock size={32} />}
+            title="Access Restricted"
+            description="You do not have permission to view this project."
+            action={
+              <Button variant="primary" onClick={() => navigate("/projects")}>
+                Back to Projects
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
       <div className={styles.pageContainer} data-testid="project-detail-error">
         <div className={styles.topBar}>
@@ -467,7 +532,7 @@ export function ProjectDetailPage() {
           </button>
         </div>
         <div role="alert" className={styles.errorAlert}>
-          <span>{error || "Project not found."}</span>
+          <span>{error || "Failed to load project details."}</span>
           <Button
             size="sm"
             variant="secondary"
@@ -597,19 +662,39 @@ export function ProjectDetailPage() {
           </div>
         </div>
         <div className={styles.timelineWrapper} data-testid="project-stepper-timeline">
-          <Stepper
-            items={stepperItems}
-            onAdvanceStep={canManage ? handleAdvanceStep : undefined}
-            onSkipStep={canManage ? handleOpenSkipModal : undefined}
-            onInsertAfter={canManage ? handleOpenInsertModal : undefined}
-            onEditCustom={canManage ? handleOpenEditModal : undefined}
-            onDeleteCustom={canManage ? handleOpenDeleteModal : undefined}
-            canAdvanceStep={canAdvanceStep}
-            canSkipStep={canSkipStep}
-            canInsertAfter={canInsertAfter}
-            canEditCustom={canEditCustom}
-            canDeleteCustom={canDeleteCustom}
-          />
+          {stepperItems.length === 0 ? (
+            <EmptyState
+              variant="filtered"
+              icon={<IconSearch size={24} />}
+              title="No steps in this view"
+              description="No lifecycle steps match the selected stage filter."
+              testId="project-steps-empty"
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setStepFilter("ALL")}
+                  data-testid="project-steps-show-all-btn"
+                >
+                  Show All Steps
+                </Button>
+              }
+            />
+          ) : (
+            <Stepper
+              items={stepperItems}
+              onAdvanceStep={canManage ? handleAdvanceStep : undefined}
+              onSkipStep={canManage ? handleOpenSkipModal : undefined}
+              onInsertAfter={canManage ? handleOpenInsertModal : undefined}
+              onEditCustom={canManage ? handleOpenEditModal : undefined}
+              onDeleteCustom={canManage ? handleOpenDeleteModal : undefined}
+              canAdvanceStep={canAdvanceStep}
+              canSkipStep={canSkipStep}
+              canInsertAfter={canInsertAfter}
+              canEditCustom={canEditCustom}
+              canDeleteCustom={canDeleteCustom}
+            />
+          )}
         </div>
       </div>
 
@@ -625,11 +710,33 @@ export function ProjectDetailPage() {
             data-testid="member-search-input"
           />
         </div>
-        <div className={styles.membersGrid}>
-          {filteredMembers.length === 0 ? (
-            <p className={styles.noMembers}>No team members found.</p>
-          ) : (
-            filteredMembers.map((member: ProjectMemberDetail) => (
+        {filteredMembers.length === 0 ? (
+          <EmptyState
+            variant={memberSearch.trim() ? "filtered" : "welcome"}
+            icon={memberSearch.trim() ? <IconSearch size={24} /> : <IconUsers size={24} />}
+            title={memberSearch.trim() ? "No matching team members" : "No team members assigned"}
+            description={
+              memberSearch.trim()
+                ? "No assigned team members match your search query."
+                : "Assign staff members from the Project Assignments matrix to track hours on this project."
+            }
+            testId="project-members-empty"
+            action={
+              memberSearch.trim() ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setMemberSearch("")}
+                  data-testid="project-members-clear-search-btn"
+                >
+                  Clear Search
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className={styles.membersGrid}>
+            {filteredMembers.map((member: ProjectMemberDetail) => (
               <div key={member.id} className={styles.memberCard} data-testid={`member-card-${member.id}`}>
                 <div className={styles.memberDetails}>
                   <span className={styles.memberName}>{member.full_name}</span>
@@ -638,9 +745,9 @@ export function ProjectDetailPage() {
                   </span>
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <Modal

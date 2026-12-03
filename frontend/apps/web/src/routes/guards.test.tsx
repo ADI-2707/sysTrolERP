@@ -171,7 +171,7 @@ describe("Route Guards and Error Pages", () => {
     expect(screen.queryByText("Login Form")).not.toBeInTheDocument();
   });
 
-  it("renders 404 Not Found page with dashboard link", () => {
+  it("renders 404 Not Found page with dashboard link and Go Back button", () => {
     render(
       <MemoryRouter initialEntries={["/unknown"]}>
         <NotFoundPage />
@@ -179,10 +179,11 @@ describe("Route Guards and Error Pages", () => {
     );
 
     expect(screen.getByText("404 - Page Not Found")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go Back" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeInTheDocument();
   });
 
-  it("renders 403 Forbidden page with dashboard link", () => {
+  it("renders 403 Forbidden page with dashboard link and Go Back button", () => {
     render(
       <MemoryRouter initialEntries={["/forbidden"]}>
         <ForbiddenPage />
@@ -190,6 +191,7 @@ describe("Route Guards and Error Pages", () => {
     );
 
     expect(screen.getByText("403 - Access Forbidden")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go Back" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeInTheDocument();
   });
 

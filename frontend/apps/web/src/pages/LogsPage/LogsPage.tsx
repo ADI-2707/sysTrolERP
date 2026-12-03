@@ -74,6 +74,20 @@ export function LogsPage() {
     setSearchParams({ tab: activeTab });
   };
 
+  const hasActiveFilters = Boolean(
+    search ||
+      startDate ||
+      endDate ||
+      actionFilter ||
+      actorFilter ||
+      entityTypeFilter ||
+      statusCodeFilter ||
+      statusClassFilter ||
+      minDurationFilter ||
+      methodFilter ||
+      errorClassFilter
+  );
+
   const handleExport = (gzip: boolean) => {
     const action = activeTab === "auth" ? (actionFilter || ALL_AUTH_ACTIONS) : actionFilter;
     const url = getAuditLogExportUrl(
@@ -169,6 +183,8 @@ export function LogsPage() {
               entityTypeFilter={entityTypeFilter}
               startDate={startDate}
               endDate={endDate}
+              hasActiveFilters={hasActiveFilters}
+              onResetFilters={handleResetFilters}
             />
           </div>
         )}
@@ -183,6 +199,8 @@ export function LogsPage() {
               minDurationFilter={minDurationFilter}
               startDate={startDate}
               endDate={endDate}
+              hasActiveFilters={hasActiveFilters}
+              onResetFilters={handleResetFilters}
             />
           </div>
         )}
@@ -192,6 +210,8 @@ export function LogsPage() {
             <ErrorsTableView
               search={search}
               errorClassFilter={errorClassFilter}
+              hasActiveFilters={hasActiveFilters}
+              onResetFilters={handleResetFilters}
             />
           </div>
         )}
@@ -203,6 +223,8 @@ export function LogsPage() {
               actionFilter={actionFilter}
               startDate={startDate}
               endDate={endDate}
+              hasActiveFilters={hasActiveFilters}
+              onResetFilters={handleResetFilters}
             />
           </div>
         )}
