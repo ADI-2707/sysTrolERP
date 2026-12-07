@@ -595,3 +595,130 @@ def get_site_diary_range_data(
         "has_entries": len(entries_qs) > 0,
         "watermark_text": watermark_text,
     }
+
+
+def get_site_diary_weeks_data(
+    *,
+    employee_id: int,
+    project_id: int,
+    reporting_date: datetime.date,
+    leaving_date: datetime.date,
+) -> dict:
+    today = company_today()
+    if reporting_date > today:
+        raise ValidationError({"date_range": ["Cannot export site diary for future dates."]})
+
+    if reporting_date > leaving_date:
+        raise ValidationError(
+            {"date_range": ["Site reporting date must be before or equal to site leaving date."]}
+        )
+
+    if (leaving_date - reporting_date).days > 366:
+        raise ValidationError({"date_range": ["Date range cannot exceed 366 days."]})
+
+    user = User.objects.filter(pk=employee_id).first()
+    if not user:
+        raise NotFound("Employee not found.")
+
+    project = Project.objects.filter(pk=project_id).first()
+    if not project:
+        raise NotFound("Project not found.")
+
+    policy = TimesheetPolicy.get_current()
+    working_hours_per_day = policy.daily_regular_hours + policy.break_duration_hours
+    if working_hours_per_day <= Decimal("0.00"):
+        working_hours_per_day = Decimal("9.00")
+
+    first_monday, _ = week_bounds(reporting_date)
+    last_monday, _ = week_bounds(leaving_date)
+    last_sunday = last_monday + datetime.timedelta(days=6)
+
+    entries_qs = (
+        TimesheetEntry.objects.filter(
+            row__timesheet__employee_id=employee_id,
+            row__project_id=project_id,
+            date__gte=reporting_date,
+            date__lte=leaving_date,
+        )
+        .select_related("row__timesheet")
+        .order_by("date")
+    )
+
+    missing_timing_dates = sorted(
+        {
+            e.date
+            for e in entries_qs
+            if e.hours > Decimal("0.00") and (e.start_time is None or e.end_time is None)
+        }
+    )
+    if missing_timing_dates:
+        dates_str = ", ".join(d.isoformat() for d in missing_timing_dates)
+        raise ValidationError(
+            {
+                "timing": [
+                    f"Please add From and To shift times (not total hours only) for worked date(s): {dates_str}."
+                ]
+            }
+        )
+
+    entries_by_date: dict[datetime.date, list[TimesheetEntry]] = {}
+    for entry in entries_qs:
+        entries_by_date.setdefault(entry.date, []).append(entry)
+
+    weeks = []
+    week_index = 1
+    current_monday = first_monday
+    while current_monday <= last_monday:
+        week_days = []
+        for i in range(7):
+            d = current_monday + datetime.timedelta(days=i)
+            day_entries = entries_by_date.get(d, []) if reporting_date <= d <= leaving_date else []
+            day_hours = sum((e.hours for e in day_entries), Decimal("0.00"))
+            worked_entries = [
+                e for e in day_entries if e.hours > Decimal("0.00") and e.start_time and e.end_time
+            ]
+            if worked_entries:
+                st = min(e.start_time for e in worked_entries)
+                et = max(e.end_time for e in worked_entries)
+            else:
+                st = None
+                et = None
+
+            notes_combined = " | ".join(
+                e.note.strip() for e in day_entries if e.note and e.note.strip()
+            )
+            week_days.append(
+                {
+                    "date": d,
+                    "hours": day_hours,
+                    "start_time": st,
+                    "end_time": et,
+                    "note": notes_combined,
+                    "is_worked": day_hours > Decimal("0.00") and st is not None and et is not None,
+                }
+            )
+
+        weeks.append(
+            {
+                "week_index": week_index,
+                "sheet_name": f"Wk_{week_index}",
+                "iso_week_no": current_monday.isocalendar().week,
+                "week_start_date": current_monday,
+                "days": week_days,
+            }
+        )
+        week_index += 1
+        current_monday += datetime.timedelta(days=7)
+
+    return {
+        "employee": user,
+        "project": project,
+        "policy": policy,
+        "reporting_date": reporting_date,
+        "leaving_date": leaving_date,
+        "first_monday": first_monday,
+        "last_sunday": last_sunday,
+        "working_hours_per_day": working_hours_per_day,
+        "weeks": weeks,
+        "has_entries": len(entries_qs) > 0,
+    }
