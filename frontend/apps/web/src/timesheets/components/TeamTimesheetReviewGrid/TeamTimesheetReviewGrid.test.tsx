@@ -444,4 +444,42 @@ describe("TeamTimesheetReviewGrid", () => {
     expect(screen.getByTestId("review-grid-refetching")).toBeInTheDocument();
     expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
   });
+
+  it("labels action button as View for OPEN drafts and Review for submitted rows", () => {
+    const mixedTimesheets: TeamTimesheetItem[] = [
+      ...mockTimesheets,
+      {
+        id: 104,
+        employee: {
+          id: 4,
+          code: "SYS-004",
+          name: "Dana Draft",
+          designation: "Engineer",
+          department: "Engineering",
+        },
+        week_start_date: "2026-12-07",
+        week_end_date: "2026-12-13",
+        status: "OPEN",
+        total_hours: "0.00",
+        submitted_at: null,
+        approved_at: null,
+        approved_by_label: null,
+        returned_at: null,
+        returned_by_label: null,
+        return_reason: null,
+        can_approve: false,
+      },
+    ];
+
+    render(
+      <TeamTimesheetReviewGrid
+        timesheets={mixedTimesheets}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId("review-btn-101")).toHaveTextContent("Review");
+    expect(screen.getByTestId("review-btn-104")).toHaveTextContent("View");
+  });
 });
