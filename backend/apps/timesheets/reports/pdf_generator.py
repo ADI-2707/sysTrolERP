@@ -84,19 +84,6 @@ class WatermarkCanvas(canvas.Canvas):
                 mask="auto",
                 preserveAspectRatio=True,
             )
-
-        text = getattr(self, "watermark_text", "sysTrol")
-        is_draft = "DRAFT" in text or "PENDING" in text
-        if is_draft:
-            self.setFont("Helvetica-Bold", 24)
-            self.setFillColor(colors.HexColor("#DC2626"), alpha=0.14)
-            self.drawCentredString(A4[0] / 2.0, (A4[1] / 2.0) - 74 * mm, text)
-        elif not logo_bytes:
-            self.setFont("Helvetica-Bold", 68)
-            self.setFillColor(colors.HexColor("#0F172A"), alpha=0.06)
-            self.translate(A4[0] / 2.0, A4[1] / 2.0)
-            self.rotate(45)
-            self.drawCentredString(0, 0, text)
         self.restoreState()
 
     def draw_footer(self, total_pages):
