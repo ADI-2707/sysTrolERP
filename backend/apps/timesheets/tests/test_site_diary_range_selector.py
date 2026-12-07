@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 import pytest
@@ -13,7 +13,7 @@ from apps.timesheets.models import (
     TimesheetRow,
     TimesheetWeekStatus,
 )
-from apps.timesheets.selectors import get_site_diary_range_data
+from apps.timesheets.selectors import get_site_diary_range_data, get_site_diary_weeks_data
 
 
 @pytest.fixture
@@ -57,12 +57,16 @@ def site_diary_fixture(db):
         row=row_week1,
         date=date(2026, 10, 14),
         hours=Decimal("9.00"),
+        start_time=time(8, 30),
+        end_time=time(18, 30),
         note="PLC calibration and diagnostics",
     )
     TimesheetEntry.objects.create(
         row=row_week1,
         date=date(2026, 10, 18),
         hours=Decimal("6.00"),
+        start_time=time(9, 0),
+        end_time=time(15, 0),
         note="Emergency Sunday loop check",
     )
 
@@ -80,6 +84,8 @@ def site_diary_fixture(db):
         row=row_week2,
         date=date(2026, 10, 19),
         hours=Decimal("8.00"),
+        start_time=time(9, 0),
+        end_time=time(18, 0),
         note="SCADA screen commissioning",
     )
 
@@ -171,3 +177,28 @@ def test_nonexistent_employee_or_project_raises_not_found(site_diary_fixture):
             start_date=date(2026, 10, 14),
             end_date=date(2026, 10, 20),
         )
+
+
+@pytest.mark.django_db
+def test_weeks_data_groups_by_iso_week_and_counts_saturday_start(site_diary_fixture):
+    user = site_diary_fixture["user"]
+    project = site_diary_fixture["project"]
+
+    data = get_site_diary_weeks_data(
+        employee_id=user.id,
+        project_id=project.id,
+        reporting_date=date(2026, 10, 17),
+        leaving_date=date(2026, 10, 20),
+    )
+
+    assert len(data["weeks"]) == 2
+    assert data["working_hours_per_day"] == Decimal("9.00")
+    assert data["weeks"][0]["sheet_name"] == "Wk_1"
+    assert data["weeks"][0]["week_start_date"] == date(2026, 10, 12)
+    assert data["weeks"][0]["iso_week_no"] == date(2026, 10, 12).isocalendar().week
+    assert len(data["weeks"][0]["days"]) == 7
+    assert data["weeks"][0]["days"][2]["is_worked"] is False
+    assert data["weeks"][0]["days"][6]["is_worked"] is True
+    assert data["weeks"][1]["sheet_name"] == "Wk_2"
+    assert data["weeks"][1]["week_start_date"] == date(2026, 10, 19)
+    assert data["weeks"][1]["days"][0]["is_worked"] is True

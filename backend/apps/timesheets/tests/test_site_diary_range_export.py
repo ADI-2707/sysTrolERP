@@ -63,12 +63,16 @@ def range_export_fixture(db):
         row=row_w1,
         date=datetime.date(2026, 10, 14),
         hours=Decimal("10.00"),
+        start_time=datetime.time(8, 0),
+        end_time=datetime.time(19, 0),
         note="Robot welding trajectory calibration",
     )
     TimesheetEntry.objects.create(
         row=row_w1,
         date=datetime.date(2026, 10, 18),
         hours=Decimal("5.00"),
+        start_time=datetime.time(9, 0),
+        end_time=datetime.time(14, 0),
         note="Sunday safety circuit validation",
     )
 
@@ -83,6 +87,8 @@ def range_export_fixture(db):
         row=row_w2,
         date=datetime.date(2026, 10, 20),
         hours=Decimal("8.00"),
+        start_time=datetime.time(9, 0),
+        end_time=datetime.time(18, 0),
         note="Final cycle time trial and MOM review",
     )
 
@@ -129,6 +135,17 @@ def test_date_range_site_diary_pdf_and_excel_export_success(range_export_fixture
         in res_excel["Content-Disposition"]
     )
     assert res_excel.content.startswith(b"PK\x03\x04")
+
+    import io
+
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(res_excel.content))
+    assert wb.sheetnames == ["Wk_1", "Wk_2"]
+    assert wb["Wk_1"]["A1"].value == "EuroTech Automation"
+    assert wb["Wk_1"]["I4"].value == datetime.date(2026, 10, 12).isocalendar().week
+    assert wb["Wk_2"]["I4"].value == datetime.date(2026, 10, 19).isocalendar().week
+    assert wb["Wk_1"]["B19"].value == "=B18/$I$8"
 
 
 @pytest.mark.django_db
