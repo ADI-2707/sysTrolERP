@@ -436,6 +436,15 @@ export function TimesheetsDashboardPage() {
               <DashboardSummaryCards timesheet={activeTimesheet} />
               <TimesheetGrid
                 timesheet={activeTimesheet}
+                engineer={
+                  user
+                    ? {
+                        id: typeof user.id === "number" ? user.id : Number(user.id) || undefined,
+                        full_name: user.full_name,
+                        employee_code: user.employee_code,
+                      }
+                    : null
+                }
                 onCellChange={(projectId, date, hours) =>
                   updateCell(projectId, date, hours)
                 }

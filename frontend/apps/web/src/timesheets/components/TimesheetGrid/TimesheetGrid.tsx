@@ -1,13 +1,14 @@
 import { useState, useMemo, useRef } from "react";
-import type { TimesheetData, AssignedProject } from "../../types";
+import type { TimesheetData, AssignedProject, TimesheetEntryData } from "../../types";
 import type { CellSaveStatus } from "../../hooks/useTimesheetAutosave";
-import { getDayLabel, isCurrentWeek as checkIsCurrentWeek, getCompanyToday } from "../../utils/dateUtils";
-import { exportSiteDiary, ApiClientError } from "../../../api";
-import { Modal, Button, Input, RadioGroup, Radio, EmptyState, IconBriefcase } from "@systrol/ui";
+import { getDayLabel, isCurrentWeek as checkIsCurrentWeek } from "../../utils/dateUtils";
+import { exportSiteDiary, type ExportSiteDiaryParams } from "../../../api";
+import { Button, Input, EmptyState, IconBriefcase } from "@systrol/ui";
 import { ProjectDropdownCell } from "./ProjectDropdownCell";
 import { TimesheetDescCell } from "./TimesheetDescCell";
 import { TimesheetHoursCell } from "./TimesheetHoursCell";
 import { TimesheetStatusBanner } from "../TimesheetStatusBanner";
+import { SiteDiaryExportModal, type SiteDiaryEngineerOption } from "../SiteDiaryExportModal";
 import styles from "./TimesheetGrid.module.css";
 
 export interface TimesheetGridProps {
@@ -33,6 +34,7 @@ export interface TimesheetGridProps {
   globalStatus?: CellSaveStatus;
   className?: string;
   readOnly?: boolean;
+  engineer?: SiteDiaryEngineerOption | null;
   onExportSiteDiary?: (
     projectId: number,
     format: "pdf" | "excel",
@@ -57,6 +59,7 @@ export function TimesheetGrid({
   globalStatus,
   className,
   readOnly = false,
+  engineer = null,
   onExportSiteDiary,
 }: TimesheetGridProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -64,84 +67,66 @@ export function TimesheetGrid({
   const [projectSearch, setProjectSearch] = useState("");
   const [hideEmptyRows, setHideEmptyRows] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [selectedExportProjectId, setSelectedExportProjectId] = useState<number | null>(null);
-  const [selectedExportFormat, setSelectedExportFormat] = useState<"pdf" | "excel">("pdf");
-  const [rangeMode, setRangeMode] = useState<"week" | "month" | "custom">("week");
-  const todayStr = useMemo(() => getCompanyToday(), []);
-  const getCappedWeekEnd = (weekStart: string, weekEnd: string, today: string) => {
-    if (weekEnd > today) {
-      return today < weekStart ? weekStart : today;
-    }
-    return weekEnd;
-  };
-  const [customStartDate, setCustomStartDate] = useState(timesheet.week_start_date);
-  const [customEndDate, setCustomEndDate] = useState(() => {
-    return getCappedWeekEnd(timesheet.week_start_date, timesheet.week_end_date, todayStr);
-  });
-  const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [timingError, setTimingError] = useState<string | null>(null);
   const [openMenuRowId, setOpenMenuRowId] = useState<number | null>(null);
 
-  const handleRangeModeChange = (mode: "week" | "month" | "custom") => {
-    setRangeMode(mode);
-    if (mode === "week") {
-      setCustomStartDate(timesheet.week_start_date);
-      setCustomEndDate(getCappedWeekEnd(timesheet.week_start_date, timesheet.week_end_date, todayStr));
-    } else if (mode === "month") {
-      const parts = timesheet.week_start_date.split("-");
-      const year = parseInt(parts[0], 10);
-      const month = parseInt(parts[1], 10);
-      const start = `${year}-${String(month).padStart(2, "0")}-01`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const end = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-      setCustomStartDate(start);
-      setCustomEndDate(end);
+  const entriesByProject = useMemo(() => {
+    const map: Record<number, TimesheetEntryData[]> = {};
+    for (const r of timesheet.rows) {
+      map[r.project.id] = r.entries;
     }
-  };
+    return map;
+  }, [timesheet.rows]);
+
+  const exportProjects = useMemo(
+    () => timesheet.rows.map((r) => r.project),
+    [timesheet.rows]
+  );
 
   const handleExportSiteDiary = async (
     projectId: number,
     format: "pdf" | "excel",
     range?: { startDate: string; endDate: string }
   ) => {
-    try {
-      setIsExporting(true);
-      setExportError(null);
-      if (onExportSiteDiary) {
-        if (range) {
-          await onExportSiteDiary(projectId, format, range);
-        } else {
-          await onExportSiteDiary(projectId, format);
-        }
+    if (onExportSiteDiary) {
+      if (range) {
+        await onExportSiteDiary(projectId, format, range);
       } else {
-        if (range) {
-          await exportSiteDiary({
-            projectId,
-            startDate: range.startDate,
-            endDate: range.endDate,
-            format,
-          });
-        } else {
-          await exportSiteDiary(timesheet.id, projectId, format);
-        }
+        await onExportSiteDiary(projectId, format);
       }
-      setIsExportModalOpen(false);
-    } catch (err: unknown) {
-      let message = "Failed to export site diary";
-      if (err instanceof ApiClientError && err.fields && Object.keys(err.fields).length > 0) {
-        const fieldMessages = Object.values(err.fields).flat().filter(Boolean);
-        if (fieldMessages.length > 0) {
-          message = fieldMessages.join(" ");
-        } else if (err.message) {
-          message = err.message;
-        }
-      } else if (err instanceof Error && err.message) {
-        message = err.message;
-      }
-      setExportError(message);
-    } finally {
-      setIsExporting(false);
+      return;
     }
+    if (range) {
+      await exportSiteDiary({
+        projectId,
+        startDate: range.startDate,
+        endDate: range.endDate,
+        siteReportingDate: range.startDate,
+        siteLeavingDate: range.endDate,
+        format,
+      });
+    } else {
+      await exportSiteDiary(timesheet.id, projectId, format);
+    }
+  };
+
+  const handleModalExport = async (
+    params: ExportSiteDiaryParams,
+    meta: { rangeMode: "week" | "month" | "custom" }
+  ) => {
+    const format = params.format || "excel";
+    if (onExportSiteDiary) {
+      if (meta.rangeMode === "week") {
+        await onExportSiteDiary(params.projectId, format);
+      } else if (params.startDate && params.endDate) {
+        await onExportSiteDiary(params.projectId, format, {
+          startDate: params.startDate,
+          endDate: params.endDate,
+        });
+      }
+      return;
+    }
+    await exportSiteDiary(params);
   };
 
   const existingProjectIds = useMemo(
@@ -183,8 +168,45 @@ export function TimesheetGrid({
     }
   };
 
+  const handleSubmitClick = () => {
+    if (!onSubmitTimesheet) return;
+    const missingTimingDates: string[] = [];
+    for (const row of timesheet.rows) {
+      for (const entry of row.entries) {
+        if (parseFloat(entry.hours || "0") > 0 && (!entry.start_time || !entry.end_time)) {
+          if (!missingTimingDates.includes(entry.date)) {
+            missingTimingDates.push(entry.date);
+          }
+        }
+      }
+    }
+    if (missingTimingDates.length > 0) {
+      setTimingError(
+        `Please add From and To shift times (not total hours only) before submitting for: ${missingTimingDates.join(", ")}.`
+      );
+      return;
+    }
+    setTimingError(null);
+    void onSubmitTimesheet();
+  };
+
   return (
     <div className={[styles.gridOuterWrapper, className].filter(Boolean).join(" ")} ref={wrapperRef}>
+      {timingError && (
+        <div role="alert" className={styles.timingErrorBanner} data-testid="timesheet-timing-error">
+          <span>{timingError}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setTimingError(null)}
+            data-testid="dismiss-timing-error-btn"
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       {timesheet.status === "RETURNED" && timesheet.return_reason && (
         <TimesheetStatusBanner
           status={timesheet.status}
@@ -282,16 +304,7 @@ export function TimesheetGrid({
                 variant="secondary"
                 size="sm"
                 className={styles.exportDiaryHeaderBtn}
-                onClick={() => {
-                  if (timesheet.rows.length > 0) {
-                    setSelectedExportProjectId(timesheet.rows[0].project.id);
-                  }
-                  setRangeMode("week");
-                  setCustomStartDate(timesheet.week_start_date);
-                  setCustomEndDate(getCappedWeekEnd(timesheet.week_start_date, timesheet.week_end_date, todayStr));
-                  setExportError(null);
-                  setIsExportModalOpen(true);
-                }}
+                onClick={() => setIsExportModalOpen(true)}
                 data-testid="open-export-diary-modal-btn"
                 title="Export site diary report (PDF or Excel)"
               >
@@ -310,7 +323,7 @@ export function TimesheetGrid({
                       ? "Cannot submit timesheet with zero hours"
                       : undefined
                   }
-                  onClick={onSubmitTimesheet}
+                  onClick={handleSubmitClick}
                   data-testid="submit-timesheet-btn"
                 >
                   Submit Timesheet
@@ -443,13 +456,21 @@ export function TimesheetGrid({
                               startTime={entry?.start_time}
                               endTime={entry?.end_time}
                               projectCode={row.project.code}
-                              onChange={(newHours) => onCellChange?.(row.project.id, dayDate, newHours)}
+                              onChange={(newHours) => {
+                                if (parseFloat(newHours || "0") === 0) {
+                                  setTimingError(null);
+                                }
+                                onCellChange?.(row.project.id, dayDate, newHours);
+                              }}
                               onTimingChange={
                                 onTimingChange
-                                  ? (st, et, nh) =>
-                                      onTimingChange(row.project.id, dayDate, st, et, nh)
+                                  ? (st, et, nh) => {
+                                      setTimingError(null);
+                                      onTimingChange(row.project.id, dayDate, st, et, nh);
+                                    }
                                   : undefined
                               }
+                              onTimingRequiredError={(msg) => setTimingError(msg)}
                               aria-label={`Hours for ${row.project.code} on ${dayDate}`}
                             />
                           </div>
@@ -570,214 +591,19 @@ export function TimesheetGrid({
         )}
     </div>
 
-    {isExportModalOpen && (
-      <Modal
+      <SiteDiaryExportModal
         isOpen={isExportModalOpen}
-        onClose={() => {
-          if (!isExporting) setIsExportModalOpen(false);
-        }}
-        title="Export Project Site Diary"
-        size="sm"
-      >
-        <div className={styles.modalContent}>
-          {timesheet.rows.length === 0 ? (
-            <p className={styles.modalEmptyNotice}>No projects recorded in this timesheet to export.</p>
-          ) : (
-            <>
-              <p className={styles.modalDescription}>
-                Export an official site diary for this week with daily activity logs, hours, overtime calculations, and sign-off blocks.
-              </p>
-
-              {exportError && (
-                <div className={styles.modalAlertDanger} role="alert">
-                  {exportError}
-                </div>
-              )}
-
-              <div className={styles.modalFieldGroup}>
-                <label htmlFor="site-diary-project-select" className={styles.modalFieldLabel}>
-                  Select Project
-                </label>
-                <select
-                  id="site-diary-project-select"
-                  className={styles.modalSelect}
-                  value={selectedExportProjectId ?? timesheet.rows[0]?.project.id}
-                  onChange={(e) => setSelectedExportProjectId(Number(e.target.value))}
-                  disabled={isExporting}
-                  data-testid="site-diary-project-select"
-                >
-                  {timesheet.rows.map((r) => (
-                    <option key={r.project.id} value={r.project.id}>
-                      {r.project.code} — {r.project.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className={styles.modalFieldGroup}>
-                <label className={styles.modalFieldLabel}>Date Range Period</label>
-                <div className={styles.rangePresetGroup}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className={[
-                      styles.rangePresetBtn,
-                      rangeMode === "week" && styles.rangePresetActive,
-                    ].filter(Boolean).join(" ")}
-                    onClick={() => handleRangeModeChange("week")}
-                    data-testid="preset-week-btn"
-                  >
-                    Current Week
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className={[
-                      styles.rangePresetBtn,
-                      rangeMode === "month" && styles.rangePresetActive,
-                    ].filter(Boolean).join(" ")}
-                    onClick={() => handleRangeModeChange("month")}
-                    data-testid="preset-month-btn"
-                  >
-                    Full Month
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className={[
-                      styles.rangePresetBtn,
-                      rangeMode === "custom" && styles.rangePresetActive,
-                    ].filter(Boolean).join(" ")}
-                    onClick={() => handleRangeModeChange("custom")}
-                    data-testid="preset-custom-btn"
-                  >
-                    Custom Range
-                  </Button>
-                </div>
-
-                <div className={styles.customDateRow}>
-                  <div className={styles.dateInputWrapper}>
-                    <span className={styles.dateInputSubLabel}>From Date</span>
-                    <Input
-                      type="date"
-                      size="sm"
-                      className={styles.rangeDateInput}
-                      value={customStartDate}
-                      max={customEndDate || todayStr}
-                      onChange={(e) => {
-                        setCustomStartDate(e.target.value);
-                        setRangeMode("custom");
-                      }}
-                      disabled={isExporting}
-                      data-testid="range-start-date"
-                    />
-                  </div>
-                  <div className={styles.dateInputWrapper}>
-                    <span className={styles.dateInputSubLabel}>To Date</span>
-                    <Input
-                      type="date"
-                      size="sm"
-                      className={styles.rangeDateInput}
-                      value={customEndDate}
-                      min={customStartDate}
-                      max={todayStr}
-                      onChange={(e) => {
-                        setCustomEndDate(e.target.value);
-                        setRangeMode("custom");
-                      }}
-                      disabled={isExporting}
-                      data-testid="range-end-date"
-                    />
-                  </div>
-                </div>
-                {customStartDate && customEndDate && customStartDate > customEndDate && (
-                  <div className={styles.modalAlertDanger} role="alert" data-testid="range-date-error">
-                    End date must be on or after start date
-                  </div>
-                )}
-              </div>
-
-              <div className={styles.modalFieldGroup}>
-                <label className={styles.modalFieldLabel}>Export Format</label>
-                <RadioGroup
-                  name="exportFormat"
-                  value={selectedExportFormat}
-                  onChange={(val) => setSelectedExportFormat(val as "pdf" | "excel")}
-                  className={styles.formatRadioGroup}
-                  disabled={isExporting}
-                >
-                  <Radio
-                    value="pdf"
-                    label="PDF Document (.pdf)"
-                    disabled={isExporting}
-                    data-testid="format-radio-pdf"
-                  />
-                  <Radio
-                    value="excel"
-                    label="Excel Spreadsheet (.xlsx)"
-                    disabled={isExporting}
-                    data-testid="format-radio-excel"
-                  />
-                </RadioGroup>
-              </div>
-
-              <div className={styles.modalActionsRow}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className={styles.modalCancelBtn}
-                  onClick={() => setIsExportModalOpen(false)}
-                  disabled={isExporting}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  className={styles.modalDownloadBtn}
-                  loading={isExporting}
-                  disabled={
-                    isExporting ||
-                    timesheet.rows.length === 0 ||
-                    !customStartDate ||
-                    !customEndDate ||
-                    customStartDate > customEndDate
-                  }
-                  title={
-                    timesheet.rows.length === 0
-                      ? "No project rows to export"
-                      : !customStartDate || !customEndDate || customStartDate > customEndDate
-                      ? "End date must be on or after start date"
-                      : undefined
-                  }
-                  onClick={() => {
-                    const pid = selectedExportProjectId ?? timesheet.rows[0]?.project.id;
-                    if (pid) {
-                      if (rangeMode === "week") {
-                        handleExportSiteDiary(pid, selectedExportFormat);
-                      } else {
-                        handleExportSiteDiary(pid, selectedExportFormat, {
-                          startDate: customStartDate,
-                          endDate: customEndDate,
-                        });
-                      }
-                    }
-                  }}
-                  data-testid="confirm-download-diary-btn"
-                >
-                  Download Diary
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      </Modal>
-    )}
-  </div>
+        onClose={() => setIsExportModalOpen(false)}
+        projects={exportProjects}
+        initialProjectId={exportProjects[0]?.id ?? null}
+        defaultEngineer={engineer}
+        timesheetId={timesheet.id}
+        weekStartDate={timesheet.week_start_date}
+        weekEndDate={timesheet.week_end_date}
+        entriesByProject={entriesByProject}
+        defaultFormat="excel"
+        onExport={handleModalExport}
+      />
+    </div>
   );
 }

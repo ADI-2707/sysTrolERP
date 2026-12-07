@@ -229,4 +229,28 @@ describe("TimesheetReviewDrawer", () => {
     expect(screen.getByTestId("drawer-loading-indicator")).toBeInTheDocument();
     expect(screen.getByTestId("drawer-loading-indicator")).toHaveAttribute("role", "status");
   });
+
+  it("opens site diary export modal from review drawer with engineer metadata", async () => {
+    vi.mocked(timesheetsApi.fetchAdminTimesheetDetail).mockResolvedValue(mockDetail);
+
+    render(
+      <TimesheetReviewDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        timesheetItem={mockItem}
+        onApprove={vi.fn()}
+        onReturn={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("drawer-export-diary-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("drawer-export-diary-btn"));
+
+    const meta = screen.getByTestId("site-diary-auto-meta");
+    expect(meta).toHaveTextContent("Alice Engineer");
+    expect(meta).toHaveTextContent("SYS-005");
+  });
 });

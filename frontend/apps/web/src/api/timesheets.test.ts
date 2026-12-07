@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { apiClient } from "./client";
-import { fetchAdminTimesheetDetail } from "./timesheets";
+import { fetchAdminTimesheetDetail, exportSiteDiary } from "./timesheets";
 
 describe("timesheets API", () => {
   beforeEach(() => {
@@ -42,5 +42,46 @@ describe("timesheets API", () => {
 
     expect(getSpy).toHaveBeenCalledWith("/api/timesheets/?employee=EMP-001&week=2026-11-23");
     expect(result).toEqual(mockDetail);
+  });
+
+  it("downloads site diary with site_reporting_date and site_leaving_date parameters", async () => {
+    const mockBlob = new Blob(["xlsx-bytes"], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const downloadSpy = vi.spyOn(apiClient, "downloadFile").mockResolvedValue({
+      blob: mockBlob,
+      filename: "Site_Diary.xlsx",
+    });
+    const origCreateObjectURL = window.URL.createObjectURL;
+    const origRevokeObjectURL = window.URL.revokeObjectURL;
+    window.URL.createObjectURL = vi.fn().mockReturnValue("blob:mock-url");
+    window.URL.revokeObjectURL = vi.fn();
+
+    try {
+      await exportSiteDiary({
+        projectId: 5,
+        format: "excel",
+        startDate: "2026-11-21",
+        endDate: "2026-11-27",
+        siteReportingDate: "2026-11-21",
+        siteLeavingDate: "2026-11-27",
+        employeeId: 9,
+      });
+
+      expect(downloadSpy).toHaveBeenCalledWith("/api/timesheets/site-diary/", {
+        params: {
+          format: "excel",
+          project_id: 5,
+          start_date: "2026-11-21",
+          end_date: "2026-11-27",
+          site_reporting_date: "2026-11-21",
+          site_leaving_date: "2026-11-27",
+          employee_id: 9,
+        },
+      });
+    } finally {
+      window.URL.createObjectURL = origCreateObjectURL;
+      window.URL.revokeObjectURL = origRevokeObjectURL;
+    }
   });
 });

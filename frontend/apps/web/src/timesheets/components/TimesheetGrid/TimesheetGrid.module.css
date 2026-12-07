@@ -5,6 +5,20 @@
   width: 100%;
 }
 
+.timingErrorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  padding: 10px 14px;
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid #ef4444;
+  border-radius: var(--radius-md, 8px);
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .gridCardWrapper {
   display: flex;
   flex-direction: column;

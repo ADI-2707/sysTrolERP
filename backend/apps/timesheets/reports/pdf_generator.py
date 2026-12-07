@@ -1,11 +1,15 @@
 import io
 from datetime import date
 from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
 
+from PIL import Image
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     HRFlowable,
@@ -16,6 +20,32 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+
+@lru_cache(maxsize=1)
+def _get_watermark_logo_png() -> bytes | None:
+    candidates = [
+        Path(__file__).resolve().parent / "assets" / "icon.jpeg",
+        Path(__file__).resolve().parents[4] / "frontend" / "apps" / "web" / "public" / "icon.jpeg",
+    ]
+    logo_path = next((p for p in candidates if p.exists()), None)
+    if logo_path is None:
+        return None
+
+    with Image.open(logo_path) as raw_img:
+        rgba = raw_img.convert("RGBA")
+        pixels = rgba.load()
+        width, height = rgba.size
+        for y in range(height):
+            for x in range(width):
+                r, g, b, _ = pixels[x, y]
+                if r > 230 and g > 230 and b > 230:
+                    pixels[x, y] = (r, g, b, 0)
+                else:
+                    pixels[x, y] = (r, g, b, 34)
+        out = io.BytesIO()
+        rgba.save(out, format="PNG")
+        return out.getvalue()
 
 
 class WatermarkCanvas(canvas.Canvas):
@@ -40,16 +70,20 @@ class WatermarkCanvas(canvas.Canvas):
 
     def draw_watermark(self):
         self.saveState()
-        text = getattr(self, "watermark_text", "sysTrol")
-        is_draft = "DRAFT" in text or "PENDING" in text
-        font_size = 40 if len(text) > 12 else 68
-        self.setFont("Helvetica-Bold", font_size)
-        color = colors.HexColor("#DC2626") if is_draft else colors.HexColor("#0F172A")
-        alpha = 0.08 if is_draft else 0.06
-        self.setFillColor(color, alpha=alpha)
-        self.translate(A4[0] / 2.0, A4[1] / 2.0)
-        self.rotate(45)
-        self.drawCentredString(0, 0, text)
+        logo_bytes = _get_watermark_logo_png()
+        if logo_bytes:
+            logo_size = 130 * mm
+            x = (A4[0] - logo_size) / 2.0
+            y = (A4[1] - logo_size) / 2.0
+            self.drawImage(
+                ImageReader(io.BytesIO(logo_bytes)),
+                x,
+                y,
+                width=logo_size,
+                height=logo_size,
+                mask="auto",
+                preserveAspectRatio=True,
+            )
         self.restoreState()
 
     def draw_footer(self, total_pages):

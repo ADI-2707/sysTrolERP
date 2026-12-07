@@ -2,6 +2,7 @@ import datetime
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -373,6 +374,26 @@ def submit_own_timesheet(
         if timesheet.status not in (TimesheetWeekStatus.OPEN, TimesheetWeekStatus.RETURNED):
             raise ValidationError(
                 {"status": [f"Cannot submit timesheet with status {timesheet.status}."]}
+            )
+
+        missing_timing_dates = list(
+            TimesheetEntry.objects.filter(
+                row__timesheet=timesheet,
+                hours__gt=Decimal("0.00"),
+            )
+            .filter(Q(start_time__isnull=True) | Q(end_time__isnull=True))
+            .order_by("date")
+            .values_list("date", flat=True)
+            .distinct()
+        )
+        if missing_timing_dates:
+            dates_label = ", ".join(d.isoformat() for d in missing_timing_dates)
+            raise ValidationError(
+                {
+                    "timing": [
+                        f"Please add From and To shift times (not total hours only) for: {dates_label}."
+                    ]
+                }
             )
 
         old_status = timesheet.status

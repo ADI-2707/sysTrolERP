@@ -6,10 +6,6 @@
   width: 100%;
 }
 
-.assignedContainer.menuOpen {
-  z-index: 150;
-}
-
 .projectInfo {
   display: flex;
   flex-direction: column;
@@ -60,10 +56,6 @@
   align-items: center;
 }
 
-.placeholderContainer.isOpen {
-  z-index: 1000;
-}
-
 .selectBtn {
   width: 100%;
   justify-content: flex-start;
@@ -91,17 +83,14 @@
   font-size: var(--font-size-xs, 12px);
 }
 
+.projectPopoverShell {
+  padding: 0;
+  overflow: hidden;
+}
+
 .dropdownPopover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
   width: 280px;
   max-height: 240px;
-  background-color: var(--color-neutral-60-surface);
-  border: 1px solid var(--color-neutral-60-border-strong);
-  border-radius: var(--radius-md, 6px);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
-  z-index: 2000;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -170,15 +159,6 @@
   flex-shrink: 0;
 }
 
-.diaryMenuWrapper {
-  position: relative;
-  display: inline-flex;
-}
-
-.diaryMenuWrapper.menuOpen {
-  z-index: 150;
-}
-
 .diaryExportBtn {
   display: inline-flex;
   align-items: center;
@@ -203,33 +183,28 @@
   background: rgba(31, 122, 77, 0.08);
 }
 
-.diaryDropdownPopover {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  right: 0;
-  width: 140px;
-  background-color: var(--color-neutral-60-surface);
-  border: 1px solid var(--color-neutral-60-border-strong);
-  border-radius: var(--radius-md, 6px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 2500;
+.diaryPopoverShell {
+  padding: 4px;
+}
+
+.diaryDropdownMenu {
+  width: 136px;
   display: flex;
   flex-direction: column;
-  padding: 4px;
   gap: 2px;
 }
 
 .diaryMenuItem {
   display: flex;
   align-items: center;
-  gap: 6px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 6px 10px;
   background: transparent;
   border: none;
   border-radius: var(--radius-sm, 4px);
   color: var(--color-neutral-60-text-primary);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
   transition: background-color 0.1s ease;

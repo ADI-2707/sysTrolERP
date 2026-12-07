@@ -10,7 +10,7 @@ test.describe("Critical Journey: Revoke Effect on Live Session", () => {
           status: 401,
           contentType: "application/json",
           body: JSON.stringify({
-            code: "authentication_failed",
+            code: "account_revoked",
             message: "Account is deactivated or revoked.",
           }),
         });
@@ -38,32 +38,77 @@ test.describe("Critical Journey: Revoke Effect on Live Session", () => {
       });
     });
 
-    await page.route("**/api/timesheets/summary/", async (route) => {
+    await page.route("**/api/notifications/unread-count/", async (route) => {
       if (isUserRevoked) {
-        await route.fulfill({ status: 401, body: JSON.stringify({ code: "authentication_failed" }) });
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "account_revoked" }),
+        });
       } else {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify({ current_week_total: "0.00", overtime_total: "0.00", approval_pending_count: 0 }),
+          body: JSON.stringify({ unread_count: 0, has_unread: false }),
         });
       }
     });
 
-    await page.route("**/api/timesheets/my-weeks/?**", async (route) => {
+    await page.route("**/api/timesheets/me/history/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }),
+      });
+    });
+
+    await page.route("**/api/timesheets/me/**", async (route) => {
       if (isUserRevoked) {
-        await route.fulfill({ status: 401, body: JSON.stringify({ code: "authentication_failed" }) });
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "account_revoked" }),
+        });
       } else {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify({ week_start: "2026-03-30", week_end: "2026-04-05", status: "OPEN", days: [], rows: [] }),
+          body: JSON.stringify({
+            id: 601,
+            week_start_date: "2026-03-30",
+            week_end_date: "2026-04-05",
+            status: "OPEN",
+            can_edit: true,
+            can_submit: true,
+            return_reason: null,
+            submitted_at: null,
+            approved_at: null,
+            approved_by_label: null,
+            returned_at: null,
+            returned_by_label: null,
+            policy: {
+              daily_regular_hours: "8.00",
+              hour_step: "0.25",
+              break_duration_hours: "1.00",
+              overtime_threshold_daily: "8.00",
+            },
+            days: ["2026-03-30"],
+            day_totals: { "2026-03-30": "0.00" },
+            day_regular: { "2026-03-30": "0.00" },
+            day_overtime: { "2026-03-30": "0.00" },
+            total_week_hours: "0.00",
+            total_regular_hours: "0.00",
+            total_overtime_hours: "0.00",
+            rows: [],
+            assigned_projects: [],
+          }),
         });
       }
     });
 
     await page.goto("/timesheets");
-    await expect(page.locator("text=Contractor Dave")).toBeVisible();
+    await expect(page.getByTestId("timesheets-dashboard-page")).toBeVisible();
+    await expect(page.getByTestId("welcome-banner")).toContainText("Contractor");
 
     isUserRevoked = true;
     await page.reload();

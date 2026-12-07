@@ -748,4 +748,27 @@ describe("ProjectDetailPage", () => {
     fireEvent.click(screen.getByTestId("project-members-clear-search-btn"));
     expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
   });
+
+  it("opens site diary export modal with auto-fetched project and engineer metadata", async () => {
+    vi.mocked(projectsApi.fetchProjectDetail).mockResolvedValue({
+      ...mockProjectDetail,
+      site_city_or_plant: "Sohar",
+      site_country: "Oman",
+    });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("project-export-site-diary-btn")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("project-export-site-diary-btn"));
+
+    const meta = screen.getByTestId("site-diary-auto-meta");
+    expect(meta).toHaveTextContent("Apex Energy");
+    expect(meta).toHaveTextContent("Sohar, Oman");
+    expect(meta).toHaveTextContent("Alice Engineer");
+    expect(meta).toHaveTextContent("SYS-020");
+    expect(screen.getByTestId("site-diary-project-select")).toBeDisabled();
+  });
 });

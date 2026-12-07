@@ -18,6 +18,7 @@ from apps.timesheets.selectors import (
     build_timesheet_detail_for_admin,
     get_own_timesheet,
     get_site_diary_range_data,
+    get_site_diary_weeks_data,
     get_timesheet_dashboard_summary,
     get_timesheet_for_admin,
     list_timesheets_for_admin,
@@ -306,21 +307,42 @@ class SiteDiaryExportView(APIView):
         renderers = self.get_renderers()
         return (renderers[0], renderers[0].media_type)
 
+    def _parse_iso_date(self, raw_value: str | None, field_name: str) -> date | None:
+        if not raw_value:
+            return None
+        try:
+            return date.fromisoformat(raw_value.strip())
+        except (ValueError, AttributeError):
+            raise ValidationError(
+                {field_name: [f"Invalid date format for {field_name}. Use YYYY-MM-DD."]}
+            )
+
     def get(self, request, timesheet_id=None):
         start_date_param = request.query_params.get("start_date")
         end_date_param = request.query_params.get("end_date")
+        reporting_param = request.query_params.get("site_reporting_date")
+        leaving_param = request.query_params.get("site_leaving_date")
         project_id_param = request.query_params.get("project_id")
         format_type = request.query_params.get("format", "pdf").lower()
+        ts_param = timesheet_id or request.query_params.get("timesheet_id")
 
-        if start_date_param or end_date_param:
-            if not start_date_param or not end_date_param:
+        is_range_request = bool(
+            start_date_param
+            or end_date_param
+            or (not ts_param and (reporting_param or leaving_param))
+        )
+
+        if is_range_request:
+            effective_start_str = start_date_param or reporting_param
+            effective_end_str = end_date_param or leaving_param
+            if not effective_start_str or not effective_end_str:
                 raise ValidationError(
                     {"date_range": ["Both start_date and end_date query parameters are required."]}
                 )
 
             try:
-                start_date = date.fromisoformat(start_date_param.strip())
-                end_date = date.fromisoformat(end_date_param.strip())
+                start_date = date.fromisoformat(effective_start_str.strip())
+                end_date = date.fromisoformat(effective_end_str.strip())
             except (ValueError, AttributeError):
                 raise ValidationError(
                     {
@@ -329,6 +351,11 @@ class SiteDiaryExportView(APIView):
                         ]
                     }
                 )
+
+            reporting_date = (
+                self._parse_iso_date(reporting_param, "site_reporting_date") or start_date
+            )
+            leaving_date = self._parse_iso_date(leaving_param, "site_leaving_date") or end_date
 
             if not project_id_param:
                 raise ValidationError({"project_id": ["project_id query parameter is required."]})
@@ -360,21 +387,27 @@ class SiteDiaryExportView(APIView):
                 if not is_assigned:
                     raise ValidationError({"project_id": ["You are not assigned to this project."]})
 
-            range_data = get_site_diary_range_data(
-                employee_id=target_employee_id,
-                project_id=project_id,
-                start_date=start_date,
-                end_date=end_date,
-            )
-
-            project = range_data["project"]
-            engineer = range_data["employee"]
-
             if format_type in ("excel", "xlsx"):
-                content = generate_site_diary_excel(range_data=range_data)
+                weeks_data = get_site_diary_weeks_data(
+                    employee_id=target_employee_id,
+                    project_id=project_id,
+                    reporting_date=reporting_date,
+                    leaving_date=leaving_date,
+                )
+                project = weeks_data["project"]
+                engineer = weeks_data["employee"]
+                content = generate_site_diary_excel(weeks_data=weeks_data)
                 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                filename = f"Site_Diary_{project.code}_{engineer.employee_code}_{start_date.strftime('%Y%m%d')}_{end_date.strftime('%Y%m%d')}.xlsx"
+                filename = f"Site_Diary_{project.code}_{engineer.employee_code}_{reporting_date.strftime('%Y%m%d')}_{leaving_date.strftime('%Y%m%d')}.xlsx"
             else:
+                range_data = get_site_diary_range_data(
+                    employee_id=target_employee_id,
+                    project_id=project_id,
+                    start_date=start_date,
+                    end_date=end_date,
+                )
+                project = range_data["project"]
+                engineer = range_data["employee"]
                 content = generate_site_diary_pdf(range_data=range_data)
                 content_type = "application/pdf"
                 filename = f"Site_Diary_{project.code}_{engineer.employee_code}_{start_date.strftime('%Y%m%d')}_{end_date.strftime('%Y%m%d')}.pdf"
@@ -383,7 +416,7 @@ class SiteDiaryExportView(APIView):
             resp["Content-Disposition"] = f'attachment; filename="{filename}"'
             return resp
 
-        ts_id = timesheet_id or request.query_params.get("timesheet_id")
+        ts_id = ts_param
         if not ts_id:
             raise ValidationError(
                 {
@@ -426,22 +459,27 @@ class SiteDiaryExportView(APIView):
         if monday > today:
             raise ValidationError({"timesheet_id": ["Cannot export site diary for a future week."]})
 
-        week_days = [
-            monday + timedelta(days=i) for i in range(7) if (monday + timedelta(days=i)) <= today
-        ]
-        policy = TimesheetPolicy.get_current()
-
         if format_type in ("excel", "xlsx"):
-            content = generate_site_diary_excel(
-                timesheet=timesheet,
-                project=project,
-                rows=project_rows,
-                week_days=week_days,
-                policy=policy,
+            reporting_date = self._parse_iso_date(reporting_param, "site_reporting_date") or monday
+            leaving_date = self._parse_iso_date(leaving_param, "site_leaving_date") or (
+                monday + timedelta(days=6)
             )
+            weeks_data = get_site_diary_weeks_data(
+                employee_id=timesheet.employee_id,
+                project_id=project.id,
+                reporting_date=reporting_date,
+                leaving_date=leaving_date,
+            )
+            content = generate_site_diary_excel(weeks_data=weeks_data)
             content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             filename = f"Site_Diary_{project.code}_{timesheet.employee.employee_code}_{monday.strftime('%Y%m%d')}.xlsx"
         else:
+            week_days = [
+                monday + timedelta(days=i)
+                for i in range(7)
+                if (monday + timedelta(days=i)) <= today
+            ]
+            policy = TimesheetPolicy.get_current()
             content = generate_site_diary_pdf(
                 timesheet=timesheet,
                 project=project,

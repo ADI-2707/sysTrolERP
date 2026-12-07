@@ -61,7 +61,7 @@ describe("CellTimingPopover", () => {
       const trigger = screen.getByTestId("timing-trigger-PRJ-OMN-2026-11-23");
       fireEvent.click(trigger);
 
-      expect(screen.getByText("Shift Timing (Optional)")).toBeInTheDocument();
+      expect(screen.getByText("Shift Timing (From – To Required)")).toBeInTheDocument();
 
       const fromInput = screen.getByTestId("timing-from-input");
       const toInput = screen.getByTestId("timing-to-input");
@@ -140,6 +140,29 @@ describe("CellTimingPopover", () => {
 
       expect(screen.getByText("Recorded Shift:")).toBeInTheDocument();
       expect(screen.getByText("08:30 – 19:30")).toBeInTheDocument();
+    });
+
+    it("shows red validation error when applying without both From and To times", () => {
+      const handleSave = vi.fn();
+      render(
+        <CellTimingPopover
+          startTime={null}
+          endTime={null}
+          hours="0.00"
+          isEditable={true}
+          projectCode="PRJ-OMN"
+          date="2026-11-23"
+          onSaveTiming={handleSave}
+        />
+      );
+
+      fireEvent.click(screen.getByTestId("timing-trigger-PRJ-OMN-2026-11-23"));
+      fireEvent.click(screen.getByTestId("timing-apply-hours-btn"));
+
+      expect(screen.getByTestId("timing-popover-error")).toHaveTextContent(
+        "Please enter both From and To shift times."
+      );
+      expect(handleSave).not.toHaveBeenCalled();
     });
   });
 });
