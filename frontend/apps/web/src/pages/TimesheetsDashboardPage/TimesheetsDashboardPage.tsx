@@ -99,6 +99,7 @@ export function TimesheetsDashboardPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const lastSyncedSearchRef = useRef<string>(searchParams.toString());
+  const hasInitializedPendingModeRef = useRef<boolean>(Boolean(weekParam || employeeParam));
 
   useEffect(() => {
     const serialized = searchParams.toString();
@@ -107,6 +108,9 @@ export function TimesheetsDashboardPage() {
     }
     lastSyncedSearchRef.current = serialized;
 
+    if (weekParam || employeeParam) {
+      hasInitializedPendingModeRef.current = true;
+    }
     if (weekParam) {
       setWeek(weekParam);
     }
@@ -127,11 +131,13 @@ export function TimesheetsDashboardPage() {
   };
 
   const handleReviewStatusChange = (val: string) => {
+    hasInitializedPendingModeRef.current = true;
     setReviewStatus(val);
     setReviewPage(1);
   };
 
   const handleReviewAllPendingChange = (val: boolean) => {
+    hasInitializedPendingModeRef.current = true;
     setReviewAllPending(val);
     setReviewPage(1);
   };
@@ -204,6 +210,12 @@ export function TimesheetsDashboardPage() {
       if (canReviewTeam) {
         if (sumRes.status === "fulfilled") {
           setAdminSummary(sumRes.value);
+          if (!hasInitializedPendingModeRef.current && sumRes.value) {
+            hasInitializedPendingModeRef.current = true;
+            if (sumRes.value.pending_approval_count > 0 && !reviewAllPending) {
+              setReviewAllPending(true);
+            }
+          }
         } else if (!isAbortError(sumRes.reason)) {
           setSummaryError(getErrorMessage(sumRes.reason, "Failed to load summary metrics."));
         }

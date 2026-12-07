@@ -653,4 +653,113 @@ describe("TimesheetsDashboardPage", () => {
       );
     });
   });
+
+  it("defaults team review to all_pending when pending approvals exist and allows toggling off", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledWith(
+        expect.objectContaining({ all_pending: true }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+    const allPendingBtn = screen.getByTestId("toggle-all-pending-btn");
+    expect(allPendingBtn).toHaveTextContent("Pending (All Weeks)");
+
+    fireEvent.click(allPendingBtn);
+
+    await waitFor(() => {
+      expect(allPendingBtn).toHaveTextContent("All Weeks Pending");
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ all_pending: true }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+  });
+
+  it("keeps team review week-scoped when pending_approval_count is zero", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue({
+      ...mockSummary,
+      pending_approval_count: 0,
+    });
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /Team Timesheets/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+    expect(screen.getByTestId("toggle-all-pending-btn")).toHaveTextContent("All Weeks Pending");
+    expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ all_pending: true }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
 });
