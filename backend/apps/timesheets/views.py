@@ -193,7 +193,7 @@ class TimesheetSummaryView(APIView):
 
     def get(self, request):
         week_param = request.query_params.get("week")
-        data = get_timesheet_dashboard_summary(week_str=week_param)
+        data = get_timesheet_dashboard_summary(week_str=week_param, current_user=request.user)
         return Response(data, status=status.HTTP_200_OK)
 
 
