@@ -54,6 +54,7 @@ export function CellTimingPopover({
   const [fromTime, setFromTime] = useState<string>(startTime || "");
   const [toTime, setToTime] = useState<string>(endTime || "");
   const [breakHours, setBreakHours] = useState<string>("0.0");
+  const [timingError, setTimingError] = useState<string | null>(null);
 
   const hasTiming = Boolean(startTime && endTime);
 
@@ -105,22 +106,37 @@ export function CellTimingPopover({
         trigger={trigger ?? defaultTrigger}
         content={({ close }) => {
           const handleApplyToHours = () => {
-            if (fromTime && toTime && calculatedHours !== null) {
-              onSaveTiming(fromTime, toTime, calculatedHours);
+            if (!fromTime || !toTime || calculatedHours === null) {
+              setTimingError("Please enter both From and To shift times.");
+              return;
             }
+            if (parseFloat(calculatedHours) <= 0) {
+              setTimingError("Shift duration must be greater than 0 hours.");
+              return;
+            }
+            setTimingError(null);
+            onSaveTiming(fromTime, toTime, calculatedHours);
             close();
           };
 
           const handleSaveTimingOnly = () => {
-            if (fromTime && toTime) {
-              onSaveTiming(fromTime, toTime);
+            if (!fromTime || !toTime) {
+              setTimingError("Please enter both From and To shift times.");
+              return;
             }
+            if (parseFloat(hours || "0") <= 0) {
+              setTimingError("Use Apply to Hours to calculate and record hours from From and To times.");
+              return;
+            }
+            setTimingError(null);
+            onSaveTiming(fromTime, toTime);
             close();
           };
 
           const handleClear = () => {
             setFromTime("");
             setToTime("");
+            setTimingError(null);
             onSaveTiming(null, null);
             close();
           };
@@ -132,12 +148,18 @@ export function CellTimingPopover({
             >
               <div className={styles.popoverHeader}>
                 <span className={styles.popoverTitle}>
-                  Shift Timing (Optional)
+                  Shift Timing (From – To Required)
                 </span>
                 <span className={styles.popoverSubtitle}>
                   {projectCode} &bull; {date} {hours ? `(${hours}h)` : ""}
                 </span>
               </div>
+
+              {timingError && (
+                <div role="alert" className={styles.popoverError} data-testid="timing-popover-error">
+                  {timingError}
+                </div>
+              )}
 
               {isEditable ? (
                 <>
@@ -154,7 +176,10 @@ export function CellTimingPopover({
                         type="time"
                         className={styles.timeInput}
                         value={fromTime}
-                        onChange={(e) => setFromTime(e.target.value)}
+                        onChange={(e) => {
+                          setFromTime(e.target.value);
+                          setTimingError(null);
+                        }}
                         data-testid="timing-from-input"
                       />
                     </div>
@@ -170,7 +195,10 @@ export function CellTimingPopover({
                         type="time"
                         className={styles.timeInput}
                         value={toTime}
-                        onChange={(e) => setToTime(e.target.value)}
+                        onChange={(e) => {
+                          setToTime(e.target.value);
+                          setTimingError(null);
+                        }}
                         data-testid="timing-to-input"
                       />
                     </div>
@@ -229,7 +257,6 @@ export function CellTimingPopover({
                       type="button"
                       className={`${styles.actionBtn} ${styles.btnSecondary}`}
                       onClick={handleSaveTimingOnly}
-                      disabled={!fromTime || !toTime}
                       data-testid="timing-save-only-btn"
                     >
                       Save Timing
@@ -238,7 +265,6 @@ export function CellTimingPopover({
                       type="button"
                       className={`${styles.actionBtn} ${styles.btnPrimary}`}
                       onClick={handleApplyToHours}
-                      disabled={!fromTime || !toTime || calculatedHours === null}
                       data-testid="timing-apply-hours-btn"
                     >
                       Apply to Hours

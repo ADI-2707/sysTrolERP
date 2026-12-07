@@ -19,6 +19,7 @@ export interface TimesheetHoursCellProps {
     endTime: string | null,
     newHours?: string
   ) => void;
+  onTimingRequiredError?: (message: string) => void;
   "aria-label"?: string;
 }
 
@@ -33,6 +34,7 @@ export function TimesheetHoursCell({
   projectCode,
   onChange,
   onTimingChange,
+  onTimingRequiredError,
   "aria-label": ariaLabel,
 }: TimesheetHoursCellProps) {
   const [val, setVal] = useState(value || "0.0");
@@ -58,7 +60,7 @@ export function TimesheetHoursCell({
   const handleCommit = () => {
     setIsEditing(false);
     const trimmed = val.trim();
-    if (!trimmed || trimmed === "0" || trimmed === "0.0") {
+    if (!trimmed || trimmed === "0" || trimmed === "0.0" || trimmed === "0.00") {
       setError(null);
       onChange("0.00");
       return;
@@ -71,8 +73,19 @@ export function TimesheetHoursCell({
       return;
     }
 
-    setError(null);
     const normalized = validation.normalized || "0.00";
+    const currentNormalized = parseFloat(value || "0").toFixed(2);
+    const hasValidTiming = Boolean(startTime && endTime);
+
+    if (!hasValidTiming || normalized !== currentNormalized) {
+      const msg = "Please add shift time (From and To) using the clock icon, not total hours only.";
+      setError(msg);
+      setVal(value || "0.0");
+      onTimingRequiredError?.(msg);
+      return;
+    }
+
+    setError(null);
     onChange(normalized);
   };
 
@@ -137,6 +150,7 @@ export function TimesheetHoursCell({
         .filter(Boolean)
         .join(" ")}
       onClick={handleStartEdit}
+      title={error || undefined}
     >
       {onTimingChange && !isEditing && (
         <CellTimingPopover
@@ -148,6 +162,7 @@ export function TimesheetHoursCell({
           projectCode={projectCode || ""}
           date={date}
           onSaveTiming={(newStart, newEnd, newHours) => {
+            setError(null);
             if (newHours !== undefined) {
               setVal(newHours);
             }
@@ -170,6 +185,10 @@ export function TimesheetHoursCell({
         />
       ) : (
         <span className={styles.hoursDisplay}>{displayHours}</span>
+      )}
+
+      {error && (
+        <span role="alert" className={styles.inlineErrorDot} data-testid="hours-timing-error" aria-label={error} />
       )}
 
       {status && status !== "idle" && (

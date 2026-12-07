@@ -80,6 +80,7 @@ export function TimesheetGrid({
   });
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [timingError, setTimingError] = useState<string | null>(null);
   const [openMenuRowId, setOpenMenuRowId] = useState<number | null>(null);
 
   const handleRangeModeChange = (mode: "week" | "month" | "custom") => {
@@ -183,8 +184,45 @@ export function TimesheetGrid({
     }
   };
 
+  const handleSubmitClick = () => {
+    if (!onSubmitTimesheet) return;
+    const missingTimingDates: string[] = [];
+    for (const row of timesheet.rows) {
+      for (const entry of row.entries) {
+        if (parseFloat(entry.hours || "0") > 0 && (!entry.start_time || !entry.end_time)) {
+          if (!missingTimingDates.includes(entry.date)) {
+            missingTimingDates.push(entry.date);
+          }
+        }
+      }
+    }
+    if (missingTimingDates.length > 0) {
+      setTimingError(
+        `Please add From and To shift times (not total hours only) before submitting for: ${missingTimingDates.join(", ")}.`
+      );
+      return;
+    }
+    setTimingError(null);
+    void onSubmitTimesheet();
+  };
+
   return (
     <div className={[styles.gridOuterWrapper, className].filter(Boolean).join(" ")} ref={wrapperRef}>
+      {timingError && (
+        <div role="alert" className={styles.timingErrorBanner} data-testid="timesheet-timing-error">
+          <span>{timingError}</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setTimingError(null)}
+            data-testid="dismiss-timing-error-btn"
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       {timesheet.status === "RETURNED" && timesheet.return_reason && (
         <TimesheetStatusBanner
           status={timesheet.status}
@@ -310,7 +348,7 @@ export function TimesheetGrid({
                       ? "Cannot submit timesheet with zero hours"
                       : undefined
                   }
-                  onClick={onSubmitTimesheet}
+                  onClick={handleSubmitClick}
                   data-testid="submit-timesheet-btn"
                 >
                   Submit Timesheet
@@ -443,13 +481,21 @@ export function TimesheetGrid({
                               startTime={entry?.start_time}
                               endTime={entry?.end_time}
                               projectCode={row.project.code}
-                              onChange={(newHours) => onCellChange?.(row.project.id, dayDate, newHours)}
+                              onChange={(newHours) => {
+                                if (parseFloat(newHours || "0") === 0) {
+                                  setTimingError(null);
+                                }
+                                onCellChange?.(row.project.id, dayDate, newHours);
+                              }}
                               onTimingChange={
                                 onTimingChange
-                                  ? (st, et, nh) =>
-                                      onTimingChange(row.project.id, dayDate, st, et, nh)
+                                  ? (st, et, nh) => {
+                                      setTimingError(null);
+                                      onTimingChange(row.project.id, dayDate, st, et, nh);
+                                    }
                                   : undefined
                               }
+                              onTimingRequiredError={(msg) => setTimingError(msg)}
                               aria-label={`Hours for ${row.project.code} on ${dayDate}`}
                             />
                           </div>

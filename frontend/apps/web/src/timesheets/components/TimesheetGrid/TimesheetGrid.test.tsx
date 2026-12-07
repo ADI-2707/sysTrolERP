@@ -79,6 +79,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
             entry_id: 201,
             date: "2026-11-23",
             hours: "9.00",
+            start_time: "09:00",
+            end_time: "19:00",
             note: "Commissioning trial run",
             is_editable: true,
           },
@@ -86,6 +88,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
             entry_id: 202,
             date: "2026-11-24",
             hours: "8.00",
+            start_time: "09:00",
+            end_time: "18:00",
             note: "",
             is_editable: true,
           },
@@ -93,6 +97,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
             entry_id: 203,
             date: "2026-11-25",
             hours: "8.00",
+            start_time: "09:00",
+            end_time: "18:00",
             note: "",
             is_editable: true,
           },
@@ -100,6 +106,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
             entry_id: 204,
             date: "2026-11-26",
             hours: "8.00",
+            start_time: "09:00",
+            end_time: "18:00",
             note: "",
             is_editable: true,
           },
@@ -107,6 +115,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
             entry_id: 205,
             date: "2026-11-27",
             hours: "8.00",
+            start_time: "09:00",
+            end_time: "18:00",
             note: "",
             is_editable: true,
           },
@@ -249,12 +259,14 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
     expect(handleNoteChange).toHaveBeenCalledWith(1, "2026-11-23", "Updated testing notes");
   });
 
-  it("triggers onCellChange when hours cell is clicked and edited", async () => {
+  it("blocks direct manual total hours edit with red From-To error and allows timing popover", async () => {
     const handleCellChange = vi.fn();
+    const handleTimingChange = vi.fn();
     render(
       <TimesheetGrid
         timesheet={mockTimesheet}
         onCellChange={handleCellChange}
+        onTimingChange={handleTimingChange}
       />
     );
 
@@ -266,7 +278,38 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
     fireEvent.change(input, { target: { value: "8.50" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(handleCellChange).toHaveBeenCalledWith(1, "2026-11-23", "8.50");
+    expect(handleCellChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("timesheet-timing-error")).toHaveTextContent(
+      "Please add shift time (From and To) using the clock icon, not total hours only."
+    );
+    expect(within(hoursCellContainer).getByTestId("hours-timing-error")).toBeInTheDocument();
+  });
+
+  it("blocks submit with red error when worked entry is missing From and To shift times", () => {
+    const handleSubmit = vi.fn();
+    const incompleteTimesheet: TimesheetData = {
+      ...mockTimesheet,
+      rows: [
+        {
+          ...mockTimesheet.rows[0],
+          entries: mockTimesheet.rows[0].entries.map((e) =>
+            e.date === "2026-11-23" ? { ...e, start_time: null, end_time: null } : e
+          ),
+        },
+      ],
+    };
+
+    render(
+      <TimesheetGrid
+        timesheet={incompleteTimesheet}
+        onSubmitTimesheet={handleSubmit}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId("submit-timesheet-btn"));
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(screen.getByTestId("timesheet-timing-error")).toHaveTextContent("2026-11-23");
   });
 
   it("renders bottom sticky summary rows for Total Working Hours, Overtime Hours, and Regular Hours", () => {

@@ -179,3 +179,13 @@
   color: #334155;
   padding: 8px 0;
 }
+
+.popoverError {
+  padding: 6px 8px;
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 500;
+}

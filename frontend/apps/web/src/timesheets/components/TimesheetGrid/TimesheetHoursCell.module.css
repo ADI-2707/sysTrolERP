@@ -86,9 +86,20 @@
   background-color: #ef4444;
 }
 
-.cellError {
+.cellError,
+.hasError {
   border-color: #ef4444 !important;
-  background-color: rgba(239, 68, 68, 0.05);
+  background-color: rgba(239, 68, 68, 0.08);
+}
+
+.inlineErrorDot {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ef4444;
 }
 
 @keyframes pulse {
