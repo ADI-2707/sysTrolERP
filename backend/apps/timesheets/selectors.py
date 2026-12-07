@@ -380,6 +380,7 @@ def list_timesheets_for_admin(
     project_id: int | str | None = None,
     all_pending: bool = False,
     search: str = "",
+    current_user: User | None = None,
 ):
     qs = (
         Timesheet.objects.exclude(employee__role="SUPER")
@@ -390,6 +391,8 @@ def list_timesheets_for_admin(
 
     if all_pending:
         qs = qs.filter(status=TimesheetWeekStatus.SUBMITTED)
+        if current_user is not None and getattr(current_user, "role", None) != "SUPER":
+            qs = qs.exclude(employee=current_user)
     elif week_filter:
         target_date = parse_week_param(week_filter)
         monday, _ = week_bounds(target_date)

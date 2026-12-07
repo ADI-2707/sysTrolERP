@@ -224,6 +224,7 @@ class AdminTimesheetListView(APIView):
             project_id=project_param or None,
             all_pending=all_pending_param,
             search=search_param,
+            current_user=request.user,
         )
         paginator = StandardPageNumberPagination()
         page = paginator.paginate_queryset(qs, request)
@@ -237,10 +238,13 @@ class AdminPendingTimesheetsView(APIView):
     def get(self, request):
         qs = (
             Timesheet.objects.filter(status=TimesheetWeekStatus.SUBMITTED)
+            .exclude(employee__role="SUPER")
             .select_related("employee")
             .prefetch_related("rows__entries")
             .order_by("submitted_at")
         )
+        if getattr(request.user, "role", None) != "SUPER":
+            qs = qs.exclude(employee=request.user)
         paginator = StandardPageNumberPagination()
         page = paginator.paginate_queryset(qs, request)
         serializer = TimesheetAdminListSerializer(page, many=True, context={"request": request})
