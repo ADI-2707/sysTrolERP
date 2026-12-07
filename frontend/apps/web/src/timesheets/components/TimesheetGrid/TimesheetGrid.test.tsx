@@ -475,7 +475,7 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
     fireEvent.click(downloadBtn);
 
     await waitFor(() => {
-      expect(handleExport).toHaveBeenCalledWith(1, "pdf", {
+      expect(handleExport).toHaveBeenCalledWith(1, "excel", {
         startDate: "2026-10-15",
         endDate: "2026-12-15",
       });
