@@ -404,6 +404,8 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
 
     const pdfBtn = screen.getByTestId("export-pdf-1");
     expect(pdfBtn).toBeInTheDocument();
+    expect(pdfBtn).toHaveTextContent("Download PDF");
+    expect(pdfBtn.textContent).toBe("Download PDF");
     fireEvent.click(pdfBtn);
 
     expect(handleExport).toHaveBeenCalledWith(1, "pdf");
@@ -411,6 +413,7 @@ describe("TimesheetGrid - Redesigned Excel-Style Infinite Grid", () => {
     fireEvent.click(diaryRowBtn);
     const excelBtn = screen.getByTestId("export-excel-1");
     expect(excelBtn).toBeInTheDocument();
+    expect(excelBtn.textContent).toBe("Export Excel");
     fireEvent.click(excelBtn);
 
     expect(handleExport).toHaveBeenCalledWith(1, "excel");

@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from "react";
-import { Button } from "@systrol/ui";
+import { useState, useRef, useMemo } from "react";
+import { Button, Popover } from "@systrol/ui";
 import type { AssignedProject } from "../../types";
 import styles from "./ProjectDropdownCell.module.css";
 
@@ -24,33 +24,9 @@ export function ProjectDropdownCell({
   canEdit,
   isEmptyRow = false,
   onExportSiteDiary,
-  onMenuToggle,
 }: ProjectDropdownCellProps) {
-  const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [isDiaryMenuOpen, setIsDiaryMenuOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const diaryMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-      if (diaryMenuRef.current && !diaryMenuRef.current.contains(event.target as Node)) {
-        setIsDiaryMenuOpen(false);
-        onMenuToggle?.(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    if (isOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 50);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [isOpen, isDiaryMenuOpen, onMenuToggle]);
 
   const selectableProjects = useMemo(() => {
     return availableProjects.filter((p) => {
@@ -63,15 +39,9 @@ export function ProjectDropdownCell({
     });
   }, [availableProjects, existingProjectIds, project?.id, search]);
 
-  const handleSelect = (projectId: number) => {
-    onSelectProject(projectId);
-    setIsOpen(false);
-    setSearch("");
-  };
-
   if (project) {
     return (
-      <div className={[styles.assignedContainer, isDiaryMenuOpen && styles.menuOpen].filter(Boolean).join(" ")}>
+      <div className={styles.assignedContainer}>
         <div className={styles.projectInfo}>
           <span className={styles.projectCode} title={project.code}>
             {project.code}
@@ -82,54 +52,51 @@ export function ProjectDropdownCell({
         </div>
         <div className={styles.rowActionsGroup}>
           {onExportSiteDiary && (
-            <div className={[styles.diaryMenuWrapper, isDiaryMenuOpen && styles.menuOpen].filter(Boolean).join(" ")} ref={diaryMenuRef}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={styles.diaryExportBtn}
-                onClick={() => {
-                  const next = !isDiaryMenuOpen;
-                  setIsDiaryMenuOpen(next);
-                  onMenuToggle?.(next);
-                }}
-                title="Site Diary Options"
-                aria-label={`Export site diary for ${project.code}`}
-                data-testid={`export-site-diary-btn-${project.id}`}
-              >
-                Diary ▾
-              </Button>
-              {isDiaryMenuOpen && (
-                <div className={styles.diaryDropdownPopover} role="menu">
+            <Popover
+              placement="bottom-end"
+              className={styles.diaryPopoverShell}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={styles.diaryExportBtn}
+                  title="Site Diary Options"
+                  aria-label={`Export site diary for ${project.code}`}
+                  data-testid={`export-site-diary-btn-${project.id}`}
+                >
+                  Diary ▾
+                </Button>
+              }
+              content={({ close }) => (
+                <div className={styles.diaryDropdownMenu} role="menu">
                   <button
                     type="button"
                     className={styles.diaryMenuItem}
                     role="menuitem"
                     onClick={() => {
-                      setIsDiaryMenuOpen(false);
-                      onMenuToggle?.(false);
+                      close();
                       onExportSiteDiary("pdf");
                     }}
                     data-testid={`export-pdf-${project.id}`}
                   >
-                    📄 Download PDF
+                    Download PDF
                   </button>
                   <button
                     type="button"
                     className={styles.diaryMenuItem}
                     role="menuitem"
                     onClick={() => {
-                      setIsDiaryMenuOpen(false);
-                      onMenuToggle?.(false);
+                      close();
                       onExportSiteDiary("excel");
                     }}
                     data-testid={`export-excel-${project.id}`}
                   >
-                    📊 Export Excel
+                    Export Excel
                   </button>
                 </div>
               )}
-            </div>
+            />
           )}
           {canEdit && onDeleteRow && isEmptyRow && (
             <Button
@@ -150,24 +117,27 @@ export function ProjectDropdownCell({
   }
 
   return (
-    <div
-      className={[styles.placeholderContainer, isOpen && styles.isOpen].filter(Boolean).join(" ")}
-      ref={containerRef}
-    >
+    <div className={styles.placeholderContainer}>
       {canEdit ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={styles.selectBtn}
-            onClick={() => setIsOpen((prev) => !prev)}
-            data-testid="select-project-cell-btn"
-          >
-            + Select Project
-          </Button>
-
-          {isOpen && (
+        <Popover
+          placement="bottom-start"
+          className={styles.projectPopoverShell}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={styles.selectBtn}
+              onClick={() => {
+                setSearch("");
+                setTimeout(() => searchInputRef.current?.focus(), 30);
+              }}
+              data-testid="select-project-cell-btn"
+            >
+              + Select Project
+            </Button>
+          }
+          content={({ close }) => (
             <div className={styles.dropdownPopover} role="dialog" aria-label="Select Project">
               <input
                 ref={searchInputRef}
@@ -178,7 +148,7 @@ export function ProjectDropdownCell({
                 className={styles.searchInput}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
-                    setIsOpen(false);
+                    close();
                   }
                 }}
               />
@@ -190,7 +160,11 @@ export function ProjectDropdownCell({
                       role="option"
                       aria-selected={false}
                       className={styles.projectItem}
-                      onClick={() => handleSelect(p.id)}
+                      onClick={() => {
+                        onSelectProject(p.id);
+                        setSearch("");
+                        close();
+                      }}
                     >
                       <span className={styles.itemCode}>{p.code}</span>
                       <span className={styles.itemName}>{p.name}</span>
@@ -202,7 +176,7 @@ export function ProjectDropdownCell({
               </ul>
             </div>
           )}
-        </>
+        />
       ) : (
         <span className={styles.emptyPlaceholderText}>—</span>
       )}
