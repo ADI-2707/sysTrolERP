@@ -26,7 +26,26 @@ export function computePosition(
   let top = 0;
   let left = 0;
 
-  const [side, align] = placement.split("-") as [string, string | undefined];
+  const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1024;
+  const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 768;
+  const padding = 8;
+
+  const [rawSide, align] = placement.split("-") as [string, string | undefined];
+  let side = rawSide;
+
+  if (
+    side === "bottom" &&
+    triggerRect.bottom + offset + contentRect.height > viewportHeight - padding &&
+    triggerRect.top > viewportHeight - triggerRect.bottom
+  ) {
+    side = "top";
+  } else if (
+    side === "top" &&
+    triggerRect.top - offset - contentRect.height < padding &&
+    viewportHeight - triggerRect.bottom > triggerRect.top
+  ) {
+    side = "bottom";
+  }
 
   switch (side) {
     case "top":
@@ -61,17 +80,13 @@ export function computePosition(
     }
   }
 
-  const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1024;
-  const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 768;
+  const maxLeft = Math.max(padding, viewportWidth - contentRect.width - padding);
+  const maxTop = Math.max(padding, viewportHeight - contentRect.height - padding);
 
-  if (left < 4) left = 4;
-  if (left + contentRect.width > viewportWidth - 4) {
-    left = viewportWidth - contentRect.width - 4;
-  }
-  if (top < 4) top = 4;
-  if (top + contentRect.height > viewportHeight - 4) {
-    top = viewportHeight - contentRect.height - 4;
-  }
+  if (left < padding) left = padding;
+  if (left > maxLeft) left = maxLeft;
+  if (top < padding) top = padding;
+  if (top > maxTop) top = maxTop;
 
   return { top, left };
 }

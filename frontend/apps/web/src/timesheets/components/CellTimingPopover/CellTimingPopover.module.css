@@ -42,14 +42,10 @@
 .popoverCard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
-  width: 290px;
-  padding: var(--space-3, 12px);
-  background-color: var(--color-bg-primary, #ffffff);
-  border: 1px solid var(--color-border-default, #e2e8f0);
-  border-radius: var(--radius-md, 8px);
-  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1));
-  z-index: 70;
+  gap: var(--space-3, 10px);
+  width: 280px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .popoverHeader {
@@ -61,7 +57,7 @@
 .popoverTitle {
   font-size: var(--font-size-xs, 11px);
   font-weight: 700;
-  color: var(--color-text-secondary, #64748b);
+  color: var(--color-neutral-60-text-muted, #64748b);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -69,7 +65,7 @@
 .popoverSubtitle {
   font-size: var(--font-size-sm, 13px);
   font-weight: 600;
-  color: var(--color-text-primary, #0f172a);
+  color: var(--color-neutral-60-text-primary, #0f172a);
 }
 
 .formGrid {
@@ -87,7 +83,7 @@
 .fieldLabel {
   font-size: 11px;
   font-weight: 500;
-  color: var(--color-text-secondary, #64748b);
+  color: var(--color-neutral-60-text-secondary, #64748b);
 }
 
 .timeInput {
@@ -95,9 +91,9 @@
   padding: 6px 8px;
   font-family: inherit;
   font-size: 13px;
-  color: var(--color-text-primary, #0f172a);
-  background-color: var(--color-bg-primary, #ffffff);
-  border: 1px solid var(--color-border-default, #e2e8f0);
+  color: var(--color-neutral-60-text-primary, #0f172a);
+  background-color: var(--color-neutral-60-surface-raised, #f8fafc);
+  border: 1px solid var(--color-neutral-60-border-strong, #cbd5e1);
   border-radius: 4px;
   box-sizing: border-box;
 }
@@ -112,19 +108,19 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px;
-  background-color: #f8fafc;
-  border: 1px dashed var(--color-border-default, #cbd5e1);
+  background-color: var(--color-neutral-60-surface-raised, #f8fafc);
+  border: 1px dashed var(--color-neutral-60-border-strong, #cbd5e1);
   border-radius: 6px;
   font-size: 12px;
 }
 
 .durationLabel {
-  color: var(--color-text-secondary, #64748b);
+  color: var(--color-neutral-60-text-secondary, #64748b);
 }
 
 .durationValue {
   font-weight: 700;
-  color: var(--color-text-primary, #0f172a);
+  color: var(--color-neutral-60-text-primary, #0f172a);
 }
 
 .popoverActions {
@@ -133,11 +129,11 @@
   justify-content: flex-end;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .actionBtn {
-  padding: 5px 10px;
+  padding: 6px 10px;
   font-size: 12px;
   font-weight: 500;
   border-radius: 4px;
@@ -152,32 +148,32 @@
 }
 
 .btnPrimary:hover {
-  background-color: #1d4ed8;
+  background-color: var(--color-brand-30-hover, #1d4ed8);
 }
 
 .btnSecondary {
-  background-color: #f1f5f9;
-  color: #334155;
-  border-color: #cbd5e1;
+  background-color: var(--color-neutral-60-surface-raised, #f1f5f9);
+  color: var(--color-neutral-60-text-primary, #334155);
+  border-color: var(--color-neutral-60-border-strong, #cbd5e1);
 }
 
 .btnSecondary:hover {
-  background-color: #e2e8f0;
+  border-color: var(--color-brand-30-primary, #2563eb);
 }
 
 .btnGhost {
   background: transparent;
-  color: #64748b;
+  color: var(--color-neutral-60-text-muted, #64748b);
 }
 
 .btnGhost:hover {
-  color: #0f172a;
+  color: var(--color-neutral-60-text-primary, #0f172a);
 }
 
 .readonlyTiming {
   font-size: 13px;
-  color: #334155;
-  padding: 8px 0;
+  color: var(--color-neutral-60-text-primary, #334155);
+  padding: 6px 0;
 }
 
 .popoverError {
@@ -185,7 +181,7 @@
   background-color: rgba(239, 68, 68, 0.1);
   border: 1px solid #ef4444;
   border-radius: 4px;
-  color: #dc2626;
+  color: #ef4444;
   font-size: 11px;
   font-weight: 500;
 }
