@@ -14,22 +14,30 @@ def handle_timesheet_submitted(event: TimesheetSubmittedEvent) -> None:
     approvers = User.objects.filter(role=UserRole.ADMIN, is_active=True).exclude(
         id=event.employee_id
     )
+    is_auto_submitted = event.actor_label == "SYSTEM"
+    title = "Timesheet Auto-Submitted" if is_auto_submitted else "Timesheet Pending Approval"
+    body = (
+        f"Timesheet for week {event.week_start_date} for {event.employee_name} ({event.employee_code}) was auto-submitted at week close and requires your approval."
+        if is_auto_submitted
+        else f"Timesheet for week {event.week_start_date} submitted by {event.employee_name} ({event.employee_code}) has been sent to you to approve."
+    )
 
     records = [
         {
             "recipient": approver,
             "actor": User.objects.filter(id=event.employee_id).first(),
-            "actor_label": event.employee_code,
+            "actor_label": event.actor_label or event.employee_code,
             "event_type": "TIMESHEET_SUBMITTED",
             "category": NotificationCategory.TIMESHEET,
             "priority": NotificationPriority.NORMAL,
-            "title": "Timesheet Pending Approval",
-            "body": f"Timesheet for week {event.week_start_date} submitted by {event.employee_name} ({event.employee_code}) has been sent to you to approve.",
+            "title": title,
+            "body": body,
             "action_url": f"/timesheets?week={event.week_start_date}&employee={event.employee_code}",
             "metadata": {
                 "timesheet_id": event.timesheet_id,
                 "week_start_date": str(event.week_start_date),
                 "employee_code": event.employee_code,
+                "auto_submitted": is_auto_submitted,
             },
         }
         for approver in approvers

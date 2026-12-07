@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button, EmptyState, IconCalendar, Spinner, useDebouncedValue, useOptionalToast, useUiLock } from "@systrol/ui";
 import { getErrorMessage, isAbortError } from "../../api";
 import { useAuth } from "../../auth";
 import { useWeekNavigation } from "../../timesheets/hooks/useWeekNavigation";
+import { parseIsoDate } from "../../timesheets/utils/dateUtils";
 import { DashboardSummaryCards } from "../../timesheets/components/DashboardSummaryCards";
 import { TimesheetGrid } from "../../timesheets/components/TimesheetGrid";
 import { TimesheetGridSkeleton } from "../../timesheets/components/TimesheetGridSkeleton";
@@ -36,14 +38,34 @@ import type {
 } from "../../timesheets/types";
 import styles from "./TimesheetsDashboardPage.module.css";
 
+function parseValidWeekParam(weekParam: string | null): string | undefined {
+  if (!weekParam || !/^\d{4}-\d{2}-\d{2}$/.test(weekParam.trim())) {
+    return undefined;
+  }
+  const parsed = parseIsoDate(weekParam.trim());
+  if (Number.isNaN(parsed.getTime())) {
+    return undefined;
+  }
+  return weekParam.trim();
+}
+
 export function TimesheetsDashboardPage() {
   const { user, isSuperAdmin, isAdmin } = useAuth();
   const isSuper = isSuperAdmin;
   const canReviewTeam = isSuper || isAdmin;
   const { lock, unlock } = useUiLock();
   const optionalToast = useOptionalToast();
+  const [searchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<string>(isSuper ? "team" : "my");
+  const weekParam = parseValidWeekParam(searchParams.get("week"));
+  const employeeParam = searchParams.get("employee")?.trim() || "";
+  const tabParam = searchParams.get("tab")?.trim() || "";
+
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    if (isSuper) return "team";
+    if (canReviewTeam && (tabParam === "team" || Boolean(employeeParam))) return "team";
+    return "my";
+  });
   const {
     monday: currentWeekStart,
     displayRange,
@@ -51,14 +73,15 @@ export function TimesheetsDashboardPage() {
     canGoNext,
     goToPreviousWeek,
     goToNextWeek,
-  } = useWeekNavigation();
+    setWeek,
+  } = useWeekNavigation(weekParam);
 
   const [ownTimesheet, setOwnTimesheet] = useState<TimesheetData | null>(null);
   const [adminSummary, setAdminSummary] = useState<DashboardSummaryData | null>(null);
   const [teamTimesheets, setTeamTimesheets] = useState<TeamTimesheetItem[]>([]);
   const [reviewPage, setReviewPage] = useState<number>(1);
   const reviewPageSize = 20;
-  const [reviewSearch, setReviewSearch] = useState<string>("");
+  const [reviewSearch, setReviewSearch] = useState<string>(employeeParam);
   const debouncedReviewSearch = useDebouncedValue(reviewSearch, 300);
   const [reviewStatus, setReviewStatus] = useState<string>("ALL");
   const [reviewAllPending, setReviewAllPending] = useState<boolean>(false);
@@ -75,16 +98,46 @@ export function TimesheetsDashboardPage() {
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const lastSyncedSearchRef = useRef<string>(searchParams.toString());
+  const hasInitializedPendingModeRef = useRef<boolean>(Boolean(weekParam || employeeParam));
+
+  useEffect(() => {
+    const serialized = searchParams.toString();
+    if (serialized === lastSyncedSearchRef.current) {
+      return;
+    }
+    lastSyncedSearchRef.current = serialized;
+
+    if (weekParam || employeeParam) {
+      hasInitializedPendingModeRef.current = true;
+    }
+    if (weekParam) {
+      setWeek(weekParam);
+    }
+    if (employeeParam && canReviewTeam) {
+      setActiveTab("team");
+      setReviewSearch(employeeParam);
+      setReviewAllPending(false);
+      setReviewPage(1);
+    } else if (tabParam === "team" && canReviewTeam) {
+      setActiveTab("team");
+    } else if (tabParam === "my" && !isSuper) {
+      setActiveTab("my");
+    }
+  }, [searchParams, weekParam, employeeParam, tabParam, canReviewTeam, isSuper, setWeek]);
+
   const handleReviewSearchChange = (val: string) => {
     setReviewSearch(val);
   };
 
   const handleReviewStatusChange = (val: string) => {
+    hasInitializedPendingModeRef.current = true;
     setReviewStatus(val);
     setReviewPage(1);
   };
 
   const handleReviewAllPendingChange = (val: boolean) => {
+    hasInitializedPendingModeRef.current = true;
     setReviewAllPending(val);
     setReviewPage(1);
   };
@@ -157,6 +210,12 @@ export function TimesheetsDashboardPage() {
       if (canReviewTeam) {
         if (sumRes.status === "fulfilled") {
           setAdminSummary(sumRes.value);
+          if (!hasInitializedPendingModeRef.current && sumRes.value) {
+            hasInitializedPendingModeRef.current = true;
+            if (sumRes.value.pending_approval_count > 0 && !reviewAllPending) {
+              setReviewAllPending(true);
+            }
+          }
         } else if (!isAbortError(sumRes.reason)) {
           setSummaryError(getErrorMessage(sumRes.reason, "Failed to load summary metrics."));
         }

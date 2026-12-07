@@ -316,7 +316,7 @@ export function TeamTimesheetReviewGrid({
                             onClick={() => setReviewItem(ts)}
                             data-testid={`review-btn-${ts.id}`}
                           >
-                            Review
+                            {ts.status === "OPEN" ? "View" : "Review"}
                           </Button>
                         )}
 

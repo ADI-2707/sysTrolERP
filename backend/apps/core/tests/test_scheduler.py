@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -8,7 +9,13 @@ from django.core.management import call_command
 from apps.accounts.models import User, UserRole
 from apps.core.models import ScheduledJobRun
 from apps.core.scheduler import compute_next_due_utc, run_due_jobs, should_start_scheduler
-from apps.timesheets.models import Timesheet, TimesheetWeekStatus
+from apps.projects.models import Project
+from apps.timesheets.models import (
+    Timesheet,
+    TimesheetEntry,
+    TimesheetRow,
+    TimesheetWeekStatus,
+)
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -22,10 +29,21 @@ def test_scheduler_close_weeks_monday_0005_and_catchup():
         role=UserRole.EMPLOYEE,
         password="ValidPassword123!",
     )
+    project = Project.objects.create(
+        code="PRJ-SCH-01",
+        name="Scheduler Plant",
+        slug="prj-sch-01",
+    )
     past_ts = Timesheet.objects.create(
         employee=emp,
         week_start_date="2026-11-23",
         status=TimesheetWeekStatus.OPEN,
+    )
+    past_row = TimesheetRow.objects.create(timesheet=past_ts, project=project)
+    TimesheetEntry.objects.create(
+        row=past_row,
+        date="2026-11-23",
+        hours=Decimal("8.00"),
     )
 
     sunday_night = datetime(2026, 11, 29, 23, 59, 0, tzinfo=IST)

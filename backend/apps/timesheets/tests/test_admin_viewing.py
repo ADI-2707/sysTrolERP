@@ -100,12 +100,9 @@ def test_admin_timesheet_viewing():
         res_pending = admin_client.get("/api/timesheets/pending/")
         assert res_pending.status_code == 200
         pending_results = res_pending.json()["results"]
-        assert len(pending_results) == 2
-
-        emp_pending = next(r for r in pending_results if r["employee"]["code"] == "SYS-0003")
-        admin_pending = next(r for r in pending_results if r["employee"]["code"] == "SYS-0001")
-        assert emp_pending["can_approve"] is True
-        assert admin_pending["can_approve"] is False
+        assert len(pending_results) == 1
+        assert pending_results[0]["employee"]["code"] == "SYS-0003"
+        assert pending_results[0]["can_approve"] is True
 
         super_admin = User.objects.create_superuser(
             employee_code="9999",
@@ -131,12 +128,18 @@ def test_admin_timesheet_viewing():
         res_super_pending = super_client.get("/api/timesheets/pending/")
         assert res_super_pending.status_code == 200
         super_results = res_super_pending.json()["results"]
+        assert len(super_results) == 2
         for r in super_results:
             assert r["can_approve"] is True
 
         res_all_pending = admin_client.get("/api/timesheets/?all_pending=true")
         assert res_all_pending.status_code == 200
-        assert res_all_pending.json()["count"] == 2
+        assert res_all_pending.json()["count"] == 1
+        assert res_all_pending.json()["results"][0]["employee"]["code"] == "SYS-0003"
+
+        res_super_all_pending = super_client.get("/api/timesheets/?all_pending=true")
+        assert res_super_all_pending.status_code == 200
+        assert res_super_all_pending.json()["count"] == 2
 
         emp.department = "Engineering"
         emp.save()

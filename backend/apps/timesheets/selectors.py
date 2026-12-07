@@ -380,6 +380,7 @@ def list_timesheets_for_admin(
     project_id: int | str | None = None,
     all_pending: bool = False,
     search: str = "",
+    current_user: User | None = None,
 ):
     qs = (
         Timesheet.objects.exclude(employee__role="SUPER")
@@ -390,6 +391,8 @@ def list_timesheets_for_admin(
 
     if all_pending:
         qs = qs.filter(status=TimesheetWeekStatus.SUBMITTED)
+        if current_user is not None and getattr(current_user, "role", None) != "SUPER":
+            qs = qs.exclude(employee=current_user)
     elif week_filter:
         target_date = parse_week_param(week_filter)
         monday, _ = week_bounds(target_date)
@@ -423,7 +426,10 @@ def list_timesheets_for_admin(
     return qs
 
 
-def get_timesheet_dashboard_summary(week_str: str | None = None) -> dict:
+def get_timesheet_dashboard_summary(
+    week_str: str | None = None,
+    current_user: User | None = None,
+) -> dict:
     target_date = parse_week_param(week_str)
     monday, sunday = week_bounds(target_date)
 
@@ -442,11 +448,12 @@ def get_timesheet_dashboard_summary(week_str: str | None = None) -> dict:
     open_count = sum(1 for ts in week_timesheets if ts.status == TimesheetWeekStatus.OPEN)
     returned_count = sum(1 for ts in week_timesheets if ts.status == TimesheetWeekStatus.RETURNED)
 
-    all_pending_count = (
-        Timesheet.objects.filter(status=TimesheetWeekStatus.SUBMITTED)
-        .exclude(employee__role="SUPER")
-        .count()
+    pending_qs = Timesheet.objects.filter(status=TimesheetWeekStatus.SUBMITTED).exclude(
+        employee__role="SUPER"
     )
+    if current_user is not None and getattr(current_user, "role", None) != "SUPER":
+        pending_qs = pending_qs.exclude(employee=current_user)
+    all_pending_count = pending_qs.count()
 
     week_days = [monday + datetime.timedelta(days=i) for i in range(7)]
 

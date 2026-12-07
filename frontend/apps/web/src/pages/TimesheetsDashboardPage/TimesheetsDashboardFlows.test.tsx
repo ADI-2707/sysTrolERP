@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TimesheetsDashboardPage } from "./TimesheetsDashboardPage";
 import * as authModule from "../../auth";
@@ -201,7 +202,11 @@ describe("TimesheetsDashboardFlows", () => {
     vi.mocked(timesheetsApi.createTimesheetRow).mockResolvedValue({});
     vi.mocked(timesheetsApi.submitOwnTimesheet).mockResolvedValue({});
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Turbine Plant")).toBeInTheDocument();
@@ -259,7 +264,11 @@ describe("TimesheetsDashboardFlows", () => {
 
     vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(baseEmployeeTimesheet);
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByLabelText("Previous week")).toBeInTheDocument();
@@ -337,7 +346,11 @@ describe("TimesheetsDashboardFlows", () => {
     vi.mocked(timesheetsApi.returnTimesheet).mockResolvedValue({});
     vi.mocked(timesheetsApi.approveTimesheet).mockResolvedValue({});
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("admin-timesheet-tabs")).toBeInTheDocument();
@@ -441,7 +454,11 @@ describe("TimesheetsDashboardFlows", () => {
     });
     vi.mocked(timesheetsApi.overrideTimesheet).mockResolvedValue({});
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("system-telemetry-cards")).toBeInTheDocument();

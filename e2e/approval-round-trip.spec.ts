@@ -261,4 +261,151 @@ test.describe("Critical Journey: Approval Round Trip", () => {
     await page.getByTestId("drawer-approve-btn").click();
     await expect(page.getByTestId("status-badge-502")).toContainText("APPROVED");
   });
+
+  test("deep-links to team tab with requested week and employee filter", async ({ page }) => {
+    const adminUser = {
+      id: 1,
+      employee_code: "SYS-0001",
+      full_name: "Admin Alice",
+      email: "alice@systrol.local",
+      role: "ADMIN",
+      must_change_password: false,
+    };
+
+    const capturedTeamUrls: string[] = [];
+
+    await page.route("**/api/auth/me/", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(adminUser),
+      });
+    });
+
+    await page.route("**/api/auth/csrf/", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ csrfToken: "test-token" }),
+      });
+    });
+
+    await page.route("**/api/notifications/unread-count/", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ unread_count: 0, has_unread: false }),
+      });
+    });
+
+    await page.route("**/api/timesheets/**", async (route) => {
+      const url = route.request().url();
+      if (url.includes("/api/timesheets/me/history/")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ count: 0, next: null, previous: null, results: [] }),
+        });
+        return;
+      }
+      if (url.includes("/api/timesheets/me/")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: 501,
+            week_start_date: "2026-11-30",
+            week_end_date: "2026-12-06",
+            status: "OPEN",
+            can_edit: false,
+            can_submit: false,
+            return_reason: null,
+            submitted_at: null,
+            approved_at: null,
+            approved_by_label: null,
+            returned_at: null,
+            returned_by_label: null,
+            policy: {
+              daily_regular_hours: "8.00",
+              hour_step: "0.25",
+              break_duration_hours: "1.00",
+              overtime_threshold_daily: "8.00",
+            },
+            days: ["2026-11-30"],
+            day_totals: { "2026-11-30": "0.00" },
+            day_regular: { "2026-11-30": "0.00" },
+            day_overtime: { "2026-11-30": "0.00" },
+            total_week_hours: "0.00",
+            total_regular_hours: "0.00",
+            total_overtime_hours: "0.00",
+            rows: [],
+            assigned_projects: [],
+          }),
+        });
+        return;
+      }
+      if (url.includes("/api/timesheets/summary/")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            week_start_date: "2026-11-30",
+            week_end_date: "2026-12-06",
+            active_employees_count: 2,
+            pending_approval_count: 1,
+            week_submitted_count: 1,
+            week_approved_count: 0,
+            week_open_count: 0,
+            week_returned_count: 0,
+            total_hours: "40.00",
+            total_regular_hours: "40.00",
+            total_overtime_hours: "0.00",
+          }),
+        });
+        return;
+      }
+
+      capturedTeamUrls.push(url);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            {
+              id: 502,
+              employee: {
+                id: 2,
+                code: "SYS-0002",
+                name: "Engineer Bob",
+                department: "Commissioning",
+                role: "EMPLOYEE",
+              },
+              week_start_date: "2026-11-30",
+              week_end_date: "2026-12-06",
+              status: "SUBMITTED",
+              can_approve: true,
+              total_hours: "40.00",
+              submitted_at: "2026-12-07T06:00:00Z",
+              approved_at: null,
+              approved_by_label: null,
+              returned_at: null,
+              returned_by_label: null,
+              return_reason: null,
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.goto("/timesheets?week=2026-11-30&employee=SYS-0002");
+    await expect(page.getByTestId("team-timesheet-review-grid")).toBeVisible();
+    await expect(page.getByTestId("search-employee-input")).toHaveValue("SYS-0002");
+    await expect(page.getByText("Engineer Bob")).toBeVisible();
+    expect(
+      capturedTeamUrls.some((u) => u.includes("week=2026-11-30") && u.includes("search=SYS-0002"))
+    ).toBe(true);
+  });
 });

@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TimesheetsDashboardPage } from "./TimesheetsDashboardPage";
 import { ApiClientError } from "../../api";
@@ -140,7 +141,11 @@ describe("TimesheetsDashboardPage", () => {
     });
     vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Timesheet Dashboard")).toBeInTheDocument();
@@ -208,7 +213,11 @@ describe("TimesheetsDashboardPage", () => {
     });
     vi.mocked(timesheetsApi.approveTimesheet).mockResolvedValue({});
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("admin-timesheet-tabs")).toBeInTheDocument();
@@ -263,7 +272,11 @@ describe("TimesheetsDashboardPage", () => {
       results: mockTeamTimesheets,
     });
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("admin-summary-cards")).toBeInTheDocument();
@@ -296,7 +309,11 @@ describe("TimesheetsDashboardPage", () => {
       .mockRejectedValueOnce(new Error("Server unavailable"))
       .mockResolvedValueOnce(mockEmployeeTimesheet);
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("timesheets-error-banner")).toHaveTextContent("Server unavailable");
@@ -369,7 +386,11 @@ describe("TimesheetsDashboardPage", () => {
       })
     );
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByRole("tab", { name: /Team Timesheets/i })).toBeInTheDocument();
@@ -427,7 +448,11 @@ describe("TimesheetsDashboardPage", () => {
 
     vi.useFakeTimers();
     try {
-      render(<TimesheetsDashboardPage />);
+      render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
       await act(async () => {
         await Promise.resolve();
@@ -481,7 +506,11 @@ describe("TimesheetsDashboardPage", () => {
     });
     vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("welcome-banner")).toBeInTheDocument();
@@ -515,7 +544,11 @@ describe("TimesheetsDashboardPage", () => {
       .mockResolvedValueOnce(null as unknown as TimesheetData)
       .mockResolvedValueOnce(mockEmployeeTimesheet);
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("timesheet-not-found-empty")).toBeInTheDocument();
@@ -557,7 +590,11 @@ describe("TimesheetsDashboardPage", () => {
       results: mockTeamTimesheets,
     });
 
-    render(<TimesheetsDashboardPage />);
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByTestId("admin-timesheet-tabs")).toBeInTheDocument();
@@ -567,5 +604,162 @@ describe("TimesheetsDashboardPage", () => {
 
     expect(screen.getByTestId("summary-partial-error")).toHaveTextContent("Summary unavailable");
     expect(screen.getByText("Alice Engineer")).toBeInTheDocument();
+  });
+
+  it("deep-links to team tab, week, and employee search from query params", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/timesheets?week=2026-11-30&employee=SYS-002"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("team-timesheet-review-grid")).toBeInTheDocument();
+      expect(screen.getByTestId("search-employee-input")).toHaveValue("SYS-002");
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledWith(
+        expect.objectContaining({
+          week: "2026-11-30",
+          search: "SYS-002",
+        }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+  });
+
+  it("defaults team review to all_pending when pending approvals exist and allows toggling off", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue(mockSummary);
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenCalledWith(
+        expect.objectContaining({ all_pending: true }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+    const allPendingBtn = screen.getByTestId("toggle-all-pending-btn");
+    expect(allPendingBtn).toHaveTextContent("Pending (All Weeks)");
+
+    fireEvent.click(allPendingBtn);
+
+    await waitFor(() => {
+      expect(allPendingBtn).toHaveTextContent("All Weeks Pending");
+      expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ all_pending: true }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+  });
+
+  it("keeps team review week-scoped when pending_approval_count is zero", async () => {
+    vi.mocked(authModule.useAuth).mockReturnValue({
+      user: {
+        id: 1,
+        full_name: "Admin User",
+        email: "admin@systrol.com",
+        role: "ADMIN",
+        employee_code: "0001",
+        must_change_password: false,
+      },
+      isLoading: false,
+      isAuthenticated: true,
+      isSuperAdmin: false,
+      isAdmin: true,
+      isEmployee: false,
+      mustChangePassword: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refreshUser: vi.fn(),
+    });
+    vi.mocked(timesheetsApi.fetchOwnTimesheet).mockResolvedValue(mockEmployeeTimesheet);
+    vi.mocked(timesheetsApi.fetchTimesheetSummary).mockResolvedValue({
+      ...mockSummary,
+      pending_approval_count: 0,
+    });
+    vi.mocked(timesheetsApi.fetchTeamTimesheets).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: mockTeamTimesheets,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/timesheets"]}>
+        <TimesheetsDashboardPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /Team Timesheets/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Timesheets/i }));
+
+    expect(screen.getByTestId("toggle-all-pending-btn")).toHaveTextContent("All Weeks Pending");
+    expect(timesheetsApi.fetchTeamTimesheets).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ all_pending: true }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
   });
 });

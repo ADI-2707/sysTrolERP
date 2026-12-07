@@ -81,3 +81,31 @@ def test_timesheet_summary_cards():
         assert data["total_hours"] == "18.00"
         assert data["total_regular_hours"] == "16.00"
         assert data["total_overtime_hours"] == "2.00"
+
+        ts_admin = Timesheet.objects.create(
+            employee=admin,
+            week_start_date=monday - datetime.timedelta(days=7),
+            status=TimesheetWeekStatus.SUBMITTED,
+        )
+        row_admin = TimesheetRow.objects.create(timesheet=ts_admin, project=project)
+        TimesheetEntry.objects.create(
+            row=row_admin,
+            date=monday - datetime.timedelta(days=7),
+            hours=Decimal("8.00"),
+        )
+
+        res_admin_after = client_admin.get("/api/timesheets/summary/")
+        assert res_admin_after.status_code == 200
+        assert res_admin_after.json()["pending_approval_count"] == 1
+
+        super_admin = User.objects.create_superuser(
+            employee_code="9999",
+            email="super@example.com",
+            full_name="Super Admin",
+            password="ValidPassword123!",
+        )
+        client_super = APIClient()
+        client_super.force_login(super_admin)
+        res_super = client_super.get("/api/timesheets/summary/")
+        assert res_super.status_code == 200
+        assert res_super.json()["pending_approval_count"] == 2
