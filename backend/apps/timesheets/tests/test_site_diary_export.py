@@ -54,6 +54,7 @@ def test_site_diary_pdf_and_excel_export_success():
     assert "attachment;" in res_pdf["Content-Disposition"]
     assert "Site_Diary_PRJ-OMN-2026_SYS-0401_20261123.pdf" in res_pdf["Content-Disposition"]
     assert res_pdf.content.startswith(b"%PDF-")
+    assert b"/Subtype /Image" in res_pdf.content
 
     url_excel = f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}&format=excel"
     res_excel = client.get(url_excel)
@@ -292,6 +293,7 @@ def test_site_diary_export_with_timing_metadata():
     res_pdf = client.get(url_pdf)
     assert res_pdf.status_code == 200
     assert res_pdf.content.startswith(b"%PDF-")
+    assert b"/Subtype /Image" in res_pdf.content
 
     url_excel = f"/api/timesheets/{timesheet.id}/site-diary/?project_id={project.id}&format=excel"
     res_excel = client.get(url_excel)
