@@ -130,6 +130,9 @@ def get_own_timesheet(
                     "code": r.project.code,
                     "name": r.project.name,
                     "slug": r.project.slug,
+                    "client_name": r.project.client_name,
+                    "site_city_or_plant": r.project.site_city_or_plant,
+                    "site_country": r.project.site_country,
                     "is_active": r.project.is_active,
                     "created_at": r.project.created_at.date().isoformat()
                     if r.project.created_at
@@ -183,6 +186,9 @@ def get_own_timesheet(
                 "code": p.code,
                 "name": p.name,
                 "slug": p.slug,
+                "client_name": p.client_name,
+                "site_city_or_plant": p.site_city_or_plant,
+                "site_country": p.site_country,
                 "is_active": p.is_active,
             }
             for p in active_projects
@@ -281,6 +287,9 @@ def build_timesheet_detail_for_admin(
                     "code": r.project.code,
                     "name": r.project.name,
                     "slug": r.project.slug,
+                    "client_name": r.project.client_name,
+                    "site_city_or_plant": r.project.site_city_or_plant,
+                    "site_country": r.project.site_country,
                     "is_active": r.project.is_active,
                     "created_at": r.project.created_at.date().isoformat()
                     if r.project.created_at

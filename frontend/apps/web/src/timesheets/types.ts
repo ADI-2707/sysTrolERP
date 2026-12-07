@@ -17,6 +17,9 @@ export interface TimesheetRowData {
     code: string;
     name: string;
     slug?: string;
+    client_name?: string;
+    site_city_or_plant?: string;
+    site_country?: string;
     is_active: boolean;
   };
   description: string;
@@ -39,6 +42,9 @@ export interface AssignedProject {
   code: string;
   name: string;
   slug?: string;
+  client_name?: string;
+  site_city_or_plant?: string;
+  site_country?: string;
   is_active: boolean;
 }
 

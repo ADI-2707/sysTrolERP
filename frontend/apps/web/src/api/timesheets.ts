@@ -140,13 +140,15 @@ export interface ExportSiteDiaryParams {
   format?: "pdf" | "excel";
   startDate?: string;
   endDate?: string;
+  siteReportingDate?: string;
+  siteLeavingDate?: string;
   employeeId?: number;
 }
 
 export async function exportSiteDiary(
   timesheetIdOrParams: number | ExportSiteDiaryParams,
   projectId?: number,
-  format: "pdf" | "excel" = "pdf"
+  format: "pdf" | "excel" = "excel"
 ): Promise<void> {
   let endpoint = "/api/timesheets/site-diary/";
   const queryParams: Record<string, string | number> = {
@@ -160,13 +162,15 @@ export async function exportSiteDiary(
     }
   } else {
     const p = timesheetIdOrParams;
-    if (p.timesheetId && !p.startDate && !p.endDate) {
+    if (p.timesheetId && !p.startDate && !p.endDate && !p.siteReportingDate && !p.siteLeavingDate) {
       endpoint = `/api/timesheets/${p.timesheetId}/site-diary/`;
     }
     queryParams.project_id = p.projectId;
-    queryParams.format = p.format || "pdf";
+    queryParams.format = p.format || "excel";
     if (p.startDate) queryParams.start_date = p.startDate;
     if (p.endDate) queryParams.end_date = p.endDate;
+    if (p.siteReportingDate) queryParams.site_reporting_date = p.siteReportingDate;
+    if (p.siteLeavingDate) queryParams.site_leaving_date = p.siteLeavingDate;
     if (p.employeeId) queryParams.employee_id = p.employeeId;
   }
 
