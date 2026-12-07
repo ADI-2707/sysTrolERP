@@ -28,6 +28,7 @@ import {
   deleteSubStep,
 } from "../../api/projects";
 import type { ProjectDetailData, ProjectStepDetail, StepStatusType, ProjectMemberDetail } from "../../projects/types";
+import { SiteDiaryExportModal } from "../../timesheets/components/SiteDiaryExportModal";
 import { ProjectDetailSkeleton } from "./ProjectDetailSkeleton";
 import styles from "./ProjectDetailPage.module.css";
 
@@ -42,10 +43,12 @@ const nextStatusMap: Record<StepStatusType, StepStatusType> = {
 export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isSuperAdmin, isAdmin } = useAuth();
+  const { user, isSuperAdmin, isAdmin } = useAuth();
   const { addToast } = useToast();
   const { lock, unlock } = useUiLock();
   const canManage = isSuperAdmin || isAdmin;
+
+  const [isDiaryModalOpen, setIsDiaryModalOpen] = useState<boolean>(false);
 
   const [project, setProject] = useState<ProjectDetailData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -555,6 +558,23 @@ export function ProjectDetailPage() {
 
   const creatorLabel = project.creator?.full_name || project.creator?.employee_code || "System";
 
+  const diaryEngineerOptions = canManage
+    ? project.members.map((m) => ({
+        id: m.id,
+        full_name: m.full_name,
+        employee_code: m.employee_code,
+      }))
+    : undefined;
+
+  const defaultDiaryEngineer =
+    !canManage && user
+      ? {
+          id: user.id,
+          full_name: user.full_name,
+          employee_code: user.employee_code,
+        }
+      : diaryEngineerOptions?.[0] ?? null;
+
   return (
     <div className={styles.pageContainer} data-testid="project-detail-page">
       <div className={styles.topBar}>
@@ -585,12 +605,29 @@ export function ProjectDetailPage() {
             )}
           </div>
 
-          <Badge
-            variant={project.is_active ? getStatusVariant(project.status) : "default"}
-            data-testid="project-detail-status-badge"
-          >
-            {project.is_active ? project.status.replace("_", " ") : "INACTIVE"}
-          </Badge>
+          <div className={styles.headerActions}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsDiaryModalOpen(true)}
+              disabled={canManage && project.members.length === 0}
+              title={
+                canManage && project.members.length === 0
+                  ? "Assign at least one engineer to export a site diary"
+                  : "Export Site Diary (Excel / PDF)"
+              }
+              data-testid="project-export-site-diary-btn"
+            >
+              Export Site Diary
+            </Button>
+            <Badge
+              variant={project.is_active ? getStatusVariant(project.status) : "default"}
+              data-testid="project-detail-status-badge"
+            >
+              {project.is_active ? project.status.replace("_", " ") : "INACTIVE"}
+            </Badge>
+          </div>
         </div>
 
         {project.description && (
@@ -969,6 +1006,16 @@ export function ProjectDetailPage() {
           </div>
         </div>
       </Modal>
+      <SiteDiaryExportModal
+        isOpen={isDiaryModalOpen}
+        onClose={() => setIsDiaryModalOpen(false)}
+        projects={[project]}
+        initialProjectId={project.id}
+        lockProject={true}
+        engineerOptions={diaryEngineerOptions}
+        defaultEngineer={defaultDiaryEngineer}
+        defaultFormat="excel"
+      />
     </div>
   );
 }

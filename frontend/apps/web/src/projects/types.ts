@@ -21,6 +21,9 @@ export interface ProjectListItem {
   slug: string;
   client_name: string;
   description: string;
+  site_country?: string;
+  site_city_or_plant?: string;
+  site_timezone?: string;
   is_active: boolean;
   status: string;
   total_steps: number;
@@ -66,6 +69,9 @@ export interface ProjectDetailData {
   slug: string;
   client_name: string;
   description: string;
+  site_country?: string;
+  site_city_or_plant?: string;
+  site_timezone?: string;
   is_active: boolean;
   status: string;
   creator: ProjectCreator | null;

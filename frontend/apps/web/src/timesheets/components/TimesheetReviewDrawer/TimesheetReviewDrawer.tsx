@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Drawer, Badge, Button, DetailSkeleton } from "@systrol/ui";
 import { fetchAdminTimesheetDetail } from "../../../api/timesheets";
-import type { TeamTimesheetItem, AdminTimesheetDetailData } from "../../types";
+import type { TeamTimesheetItem, AdminTimesheetDetailData, TimesheetEntryData } from "../../types";
 import { getDayLabel, formatWeekDisplay } from "../../utils/dateUtils";
+import { SiteDiaryExportModal } from "../SiteDiaryExportModal";
 import styles from "./TimesheetReviewDrawer.module.css";
 
 export interface TimesheetReviewDrawerProps {
@@ -31,6 +32,7 @@ export function TimesheetReviewDrawer({
   const [error, setError] = useState<string | null>(null);
   const [returnMode, setReturnMode] = useState<boolean>(false);
   const [returnReason, setReturnReason] = useState<string>("");
+  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (timesheetItem) {
@@ -91,6 +93,19 @@ export function TimesheetReviewDrawer({
   const status = activeItem?.status || activeDetail?.status || "OPEN";
   const canApprove = activeItem?.can_approve ?? activeDetail?.can_approve ?? false;
   const days = activeDetail?.days || [];
+
+  const exportProjects = useMemo(
+    () => (activeDetail?.rows || []).map((r) => r.project),
+    [activeDetail?.rows]
+  );
+
+  const entriesByProject = useMemo(() => {
+    const map: Record<number, TimesheetEntryData[]> = {};
+    for (const r of activeDetail?.rows || []) {
+      map[r.project.id] = r.entries;
+    }
+    return map;
+  }, [activeDetail?.rows]);
 
   const notesList: Array<{ project: string; date: string; note: string }> = [];
   if (activeDetail?.rows) {
@@ -155,6 +170,17 @@ export function TimesheetReviewDrawer({
                   {activeItem.employee.name}
                 </h3>
                 <div className={styles.badgeGroup}>
+                  {exportProjects.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setIsExportModalOpen(true)}
+                      data-testid="drawer-export-diary-btn"
+                    >
+                      Export Site Diary
+                    </Button>
+                  )}
                   <Badge variant="brand">{status}</Badge>
                 </div>
               </div>
@@ -364,6 +390,25 @@ export function TimesheetReviewDrawer({
           </>
         )}
       </div>
+
+      {activeItem && exportProjects.length > 0 && (
+        <SiteDiaryExportModal
+          isOpen={isExportModalOpen}
+          onClose={() => setIsExportModalOpen(false)}
+          projects={exportProjects}
+          initialProjectId={exportProjects[0]?.id ?? null}
+          defaultEngineer={{
+            id: Number(activeItem.employee.id),
+            full_name: activeItem.employee.name,
+            employee_code: activeItem.employee.code,
+          }}
+          timesheetId={activeItem.id}
+          weekStartDate={activeItem.week_start_date}
+          weekEndDate={activeItem.week_end_date}
+          entriesByProject={entriesByProject}
+          defaultFormat="excel"
+        />
+      )}
     </Drawer>
   );
 }
