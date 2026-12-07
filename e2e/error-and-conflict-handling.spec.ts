@@ -47,6 +47,8 @@ function buildMockTimesheet(status = "OPEN") {
             entry_id: 1,
             date: "2026-11-30",
             hours: "8.00",
+            start_time: "09:00",
+            end_time: "17:00",
             note: "",
             is_editable: status === "OPEN",
           },
