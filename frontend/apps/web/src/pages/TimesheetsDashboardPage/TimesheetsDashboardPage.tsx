@@ -439,7 +439,7 @@ export function TimesheetsDashboardPage() {
                 engineer={
                   user
                     ? {
-                        id: user.id,
+                        id: typeof user.id === "number" ? user.id : Number(user.id) || undefined,
                         full_name: user.full_name,
                         employee_code: user.employee_code,
                       }
