@@ -90,12 +90,27 @@ def test_cell_upsert_lifecycle():
         )
         assert res_invalid_step.status_code == 400
 
+        res_missing_timing = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project.id,
+                "date": "2026-11-23",
+                "hours": "8.00",
+                "note": "Hours only should fail",
+            },
+            format="json",
+        )
+        assert res_missing_timing.status_code == 400
+        assert "from and to" in str(res_missing_timing.json()).lower()
+
         res_create = client.put(
             "/api/timesheets/me/cells/",
             {
                 "project_id": project.id,
                 "date": "2026-11-23",
                 "hours": "8.00",
+                "start_time": "09:00",
+                "end_time": "18:00",
                 "note": "Initial development",
             },
             format="json",
@@ -117,6 +132,8 @@ def test_cell_upsert_lifecycle():
                 "project_id": project.id,
                 "date": "2026-11-23",
                 "hours": "9.50",
+                "start_time": "09:00",
+                "end_time": "19:30",
                 "note": "Overtime update",
             },
             format="json",
@@ -172,6 +189,8 @@ def test_cell_upsert_lifecycle():
                 "project_id": project_midweek.id,
                 "date": "2026-11-23",
                 "hours": "4.00",
+                "start_time": "09:00",
+                "end_time": "13:00",
             },
             format="json",
         )
@@ -266,3 +285,16 @@ def test_cell_upsert_with_optional_timing():
         )
         assert res_del.status_code == 200
         assert not TimesheetEntry.objects.filter(row__project=project, date="2026-11-23").exists()
+
+        res_partial = client.put(
+            "/api/timesheets/me/cells/",
+            {
+                "project_id": project.id,
+                "date": "2026-11-23",
+                "hours": "4.00",
+                "start_time": "09:00",
+            },
+            format="json",
+        )
+        assert res_partial.status_code == 400
+        assert "from and to" in str(res_partial.json()).lower()

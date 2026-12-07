@@ -42,6 +42,23 @@ class CellUpsertSerializer(serializers.Serializer):
             raise serializers.ValidationError(f"Hours must be a multiple of {step}.")
         return value
 
+    def validate(self, attrs):
+        hours = attrs.get("hours", Decimal("0.00"))
+        start_time = attrs.get("start_time")
+        end_time = attrs.get("end_time")
+
+        if (start_time is None) != (end_time is None):
+            raise serializers.ValidationError(
+                {"timing": ["Please provide both From and To shift times."]}
+            )
+
+        if hours > Decimal("0.00") and (start_time is None or end_time is None):
+            raise serializers.ValidationError(
+                {"timing": ["Please add shift time (From and To), not total hours only."]}
+            )
+
+        return attrs
+
 
 class BulkCellSaveSerializer(serializers.Serializer):
     cells = serializers.ListField(

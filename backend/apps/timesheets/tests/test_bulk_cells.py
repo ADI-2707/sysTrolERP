@@ -51,18 +51,24 @@ def test_bulk_cell_save():
                     "project_id": project1.id,
                     "date": "2026-11-23",
                     "hours": "4.00",
+                    "start_time": "09:00",
+                    "end_time": "13:00",
                     "note": "Drafting specs",
                 },
                 {
                     "project_id": project2.id,
                     "date": "2026-11-23",
                     "hours": "4.00",
+                    "start_time": "14:00",
+                    "end_time": "18:00",
                     "note": "Reviewing components",
                 },
                 {
                     "project_id": project1.id,
                     "date": "2026-11-24",
                     "hours": "8.00",
+                    "start_time": "09:00",
+                    "end_time": "18:00",
                     "note": "CAD modeling",
                 },
             ]
@@ -83,11 +89,15 @@ def test_bulk_cell_save():
                     "project_id": project1.id,
                     "date": "2026-11-25",
                     "hours": "5.00",
+                    "start_time": "09:00",
+                    "end_time": "14:00",
                 },
                 {
                     "project_id": project1.id,
                     "date": "2026-11-28",
                     "hours": "5.00",
+                    "start_time": "09:00",
+                    "end_time": "14:00",
                 },
             ]
         }
