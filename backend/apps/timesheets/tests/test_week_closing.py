@@ -54,11 +54,40 @@ def test_close_weeks_command():
             role=UserRole.EMPLOYEE,
             password="ValidPassword123!",
         )
+        emp_empty = User.objects.create_user(
+            employee_code="SYS-0004",
+            email="emp4@example.com",
+            full_name="Employee Four",
+            role=UserRole.EMPLOYEE,
+            password="ValidPassword123!",
+        )
+        project = Project.objects.create(
+            code="PRJ-CLS-01",
+            name="Closing Plant",
+            slug="prj-cls-01",
+        )
 
         past_ts = Timesheet.objects.create(
             employee=emp,
             week_start_date="2026-11-16",
             status=TimesheetWeekStatus.OPEN,
+        )
+        past_row = TimesheetRow.objects.create(timesheet=past_ts, project=project)
+        TimesheetEntry.objects.create(
+            row=past_row,
+            date="2026-11-16",
+            hours=Decimal("8.00"),
+        )
+        empty_past_ts = Timesheet.objects.create(
+            employee=emp_empty,
+            week_start_date="2026-11-16",
+            status=TimesheetWeekStatus.OPEN,
+        )
+        zero_row = TimesheetRow.objects.create(timesheet=empty_past_ts, project=project)
+        TimesheetEntry.objects.create(
+            row=zero_row,
+            date="2026-11-16",
+            hours=Decimal("0.00"),
         )
         current_ts = Timesheet.objects.create(
             employee=emp,
@@ -68,20 +97,27 @@ def test_close_weeks_command():
 
         out = io.StringIO()
         call_command("close_weeks", "--dry-run", stdout=out)
-        assert "DRY RUN" in out.getvalue()
+        assert "DRY RUN: would close 1" in out.getvalue()
         past_ts.refresh_from_db()
+        empty_past_ts.refresh_from_db()
         assert past_ts.status == TimesheetWeekStatus.OPEN
+        assert empty_past_ts.status == TimesheetWeekStatus.OPEN
 
         out_live = io.StringIO()
         call_command("close_weeks", stdout=out_live)
         assert "Closed 1" in out_live.getvalue()
 
         past_ts.refresh_from_db()
+        empty_past_ts.refresh_from_db()
         current_ts.refresh_from_db()
         assert past_ts.status == TimesheetWeekStatus.SUBMITTED
+        assert empty_past_ts.status == TimesheetWeekStatus.OPEN
         assert current_ts.status == TimesheetWeekStatus.OPEN
         assert AuditLog.objects.filter(
             action="TIMESHEET_AUTO_SUBMIT", entity_id=str(past_ts.id)
+        ).exists()
+        assert not AuditLog.objects.filter(
+            action="TIMESHEET_AUTO_SUBMIT", entity_id=str(empty_past_ts.id)
         ).exists()
 
         out_repeat = io.StringIO()

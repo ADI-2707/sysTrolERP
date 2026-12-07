@@ -432,7 +432,10 @@ def close_expired_weeks(*, dry_run: bool = False) -> int:
         Timesheet.objects.filter(
             status=TimesheetWeekStatus.OPEN,
             week_start_date__lt=current_monday,
-        ).values_list("id", flat=True)
+            rows__entries__hours__gt=Decimal("0.00"),
+        )
+        .distinct()
+        .values_list("id", flat=True)
     )
     if dry_run or not expired_ids:
         return len(expired_ids)
@@ -448,6 +451,13 @@ def close_expired_weeks(*, dry_run: bool = False) -> int:
                 .first()
             )
             if ts is None:
+                continue
+
+            has_worked_hours = TimesheetEntry.objects.filter(
+                row__timesheet=ts,
+                hours__gt=Decimal("0.00"),
+            ).exists()
+            if not has_worked_hours:
                 continue
 
             ts.status = TimesheetWeekStatus.SUBMITTED
